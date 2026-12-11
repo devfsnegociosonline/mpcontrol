@@ -308,7 +308,7 @@ VIEWS.painel = async () => {
   return `<div class="dash-top"><section class="statement">
       <div class="st-top"><h1>Painel</h1>${seletorMes(ym)}</div>
       <div class="st-total"><div class="st-label">Gasto em ${nomeMes}</div>
-        <div class="st-value">${reais}<span class="cents">,${cents}</span></div>
+        <div class="st-value">${reais},${cents}</div>
         <div class="st-comp">${comp}</div></div>
       <div class="split" role="img" aria-label="Pago ${money(pago)}, a pagar ${money(valAberto)}, vencido ${money(valVenc)}">
         ${pago ? `<i class="s-pago" style="flex:${parte(pago)}"></i>` : ''}${valAberto ? `<i class="s-aberto" style="flex:${parte(valAberto)}"></i>` : ''}${valVenc ? `<i class="s-venc" style="flex:${parte(valVenc)}"></i>` : ''}
