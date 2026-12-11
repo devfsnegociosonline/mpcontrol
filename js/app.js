@@ -806,6 +806,12 @@ async function entrar(session) {
   render();
 }
 
+function erroAoEntrar(e) {
+  console.error(e);
+  S.user = null;
+  telaLogin('Login feito, mas não foi possível carregar os dados: ' + (e.message || e));
+}
+
 function pedirNovaSenha() {
   abrirDialogo('Criar nova senha',
     '<div class="field"><label for="ns">Nova senha</label><input class="input" id="ns" name="senha" type="password" minlength="8" autocomplete="new-password" required></div><p class="muted small">Mínimo de 8 caracteres.</p>',
@@ -831,11 +837,11 @@ async function iniciar() {
   S.db.onAuth((evento, session) => {
     if (evento === 'PASSWORD_RECOVERY') { pedirNovaSenha(); return; }
     // setTimeout: evita chamar o banco de dentro do aviso de login (recomendação do Supabase)
-    if (evento === 'SIGNED_IN' && session && !S.user) setTimeout(() => entrar(session).catch(falha), 0);
+    if (evento === 'SIGNED_IN' && session && !S.user) setTimeout(() => entrar(session).catch(erroAoEntrar), 0);
     if (evento === 'SIGNED_OUT') { S.user = null; gerados.clear(); telaLogin(); }
   });
   const session = await S.db.session();
-  if (session) await entrar(session); else telaLogin();
+  if (session) await entrar(session).catch(erroAoEntrar); else telaLogin();
   window.addEventListener('hashchange', render);
 }
 

@@ -24,6 +24,8 @@ function traduzErro(msg = '') {
   if (/duplicate key/i.test(msg)) return 'Já existe um registro com esse nome.';
   if (/violates foreign key/i.test(msg)) return 'Este item está em uso e não pode ser apagado. Desative-o em vez disso.';
   if (/Failed to fetch|NetworkError/i.test(msg)) return 'Sem conexão com a internet.';
+  if (/does not exist|Could not find the table|schema cache/i.test(msg)) return 'o banco ainda não foi preparado. Rode o arquivo schema.sql no SQL Editor do Supabase.';
+  if (/permission denied/i.test(msg)) return 'sem permissão no banco. Rode de novo o schema.sql no SQL Editor do Supabase.';
   return msg;
 }
 
