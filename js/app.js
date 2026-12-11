@@ -49,7 +49,7 @@ function aplicaTema(t) {
   document.documentElement.dataset.theme = t;
   localStorage.setItem('sc-tema', t);
   const meta = $('meta[name="theme-color"]');
-  if (meta) meta.content = t === 'dark' ? '#0c1116' : '#f4f6f8';
+  if (meta) meta.content = t === 'dark' ? '#12404c' : '#0f3b47';
   $$('[data-act="tema"]').forEach((b) => {
     b.innerHTML = t === 'dark' ? I.sol : I.lua;
     b.title = t === 'dark' ? 'Modo claro' : 'Modo escuro';
@@ -142,28 +142,35 @@ function seletorMes(ym, act = 'mes') {
 function statusBadge(l) {
   if (l.pago) return `<span>Pago em ${fmtDay(l.data_pagamento || l.vencimento)}</span>`;
   const dias = daysBetween(todayISO(), l.vencimento);
-  if (dias < 0) return `<span class="badge late">Vencido em ${fmtDay(l.vencimento)}</span>`;
+  if (dias < 0) return `<span class="badge late">Vencido há ${-dias} ${dias === -1 ? 'dia' : 'dias'}</span>`;
   if (dias === 0) return `<span class="badge soon">Vence hoje</span>`;
   if (dias <= 3) return `<span class="badge soon">Vence em ${dias} ${dias === 1 ? 'dia' : 'dias'}</span>`;
-  return `<span>Vence ${fmtDay(l.vencimento)}</span>`;
+  return '';
+}
+
+function blocoDia(l, mostraAno) {
+  const atrasado = !l.pago && l.vencimento < todayISO();
+  const mes = MESES_CURTOS[Number(l.vencimento.slice(5, 7)) - 1];
+  return `<div class="day ${atrasado ? 'late' : ''}" title="Vencimento ${fmtDate(l.vencimento)}"><b>${l.vencimento.slice(8, 10)}</b><span>${mes}${mostraAno ? '/' + l.vencimento.slice(2, 4) : ''}</span></div>`;
 }
 
 function itemLancamento(l, { mostraAno = false } = {}) {
   const c = cat(l.categoria_id);
+  const mini = (ic) => ic.replace('<svg', '<svg width="14" height="14"');
   return `<div class="item ${l.pago ? 'paid' : ''}" data-act="editar" data-id="${l.id}">
-    <button class="check ${l.pago ? 'on' : ''}" data-act="pagar" data-id="${l.id}"
-      aria-label="${l.pago ? 'Desmarcar pago' : 'Marcar como pago'}" title="${l.pago ? 'Pago' : 'Marcar como pago'}">${I.check}</button>
+    ${blocoDia(l, mostraAno)}
     <div style="min-width:0">
       <div class="desc">${esc(l.descricao)}</div>
       <div class="meta">
         <span class="tag"><i class="dot" style="background:${esc(c.cor)}"></i>${esc(c.nome)}</span>
-        ${mostraAno ? `<span>${fmtDate(l.vencimento)}</span>` : ''}
         ${statusBadge(l)}
-        ${l.recorrente_id ? `<span title="Recorrente">${I.repete.replace('<svg', '<svg width="14" height="14"')}</span>` : ''}
-        ${l.comprovante ? `<span title="Tem comprovante">${I.clip.replace('<svg', '<svg width="14" height="14"')}</span>` : ''}
+        ${l.recorrente_id ? `<span title="Recorrente" aria-label="Recorrente">${mini(I.repete)}</span>` : ''}
+        ${l.comprovante ? `<span title="Tem comprovante" aria-label="Tem comprovante">${mini(I.clip)}</span>` : ''}
       </div>
     </div>
     <div class="amount">${money(l.valor)}</div>
+    <button class="check ${l.pago ? 'on' : ''}" data-act="pagar" data-id="${l.id}"
+      aria-label="${l.pago ? 'Desmarcar pago' : 'Marcar como pago'}" title="${l.pago ? 'Pago' : 'Marcar como pago'}">${I.check}</button>
   </div>`;
 }
 
@@ -175,6 +182,7 @@ function telaApp() {
       <a class="brand" href="#/painel"><img src="assets/logo-mark.svg" alt=""><span>Sócio <b>Control</b></span></a>
       ${nav}
       <div class="spacer"></div>
+      <div class="side-foot"><span>${esc(meuPerfil()?.nome || '')}</span><button class="btn ghost icon" data-act="tema"></button></div>
     </nav>
     <div>
       <header class="topbar">
@@ -189,16 +197,17 @@ function telaApp() {
 }
 
 function telaLogin(msg = '') {
-  $('#app').innerHTML = `<div class="login"><div class="card">
-    <div class="brand"><img src="assets/logo-mark.svg" alt=""><span>Sócio <b>Control</b></span></div>
-    <p class="center muted">Controle de custos dos sócios</p>
+  $('#app').innerHTML = `<div class="login">
+    <div class="login-band"><div class="brand"><img src="assets/logo-mark.svg" alt=""><span>Sócio <b>Control</b></span></div>
+      <p>Os custos da empresa, conferidos pelos dois sócios.</p></div>
+    <div class="card">
     ${S.db.demo ? '<div class="banner">Modo demonstração: os dados ficam só neste navegador. Clique em Entrar.</div>' : ''}
     <form id="login">
       ${msg ? `<p class="err">${esc(msg)}</p>` : ''}
       <div class="field"><label for="email">E-mail</label><input class="input" id="email" type="email" autocomplete="username" ${S.db.demo ? '' : 'required'}></div>
       <div class="field"><label for="senha">Senha</label><input class="input" id="senha" type="password" autocomplete="current-password" ${S.db.demo ? '' : 'required'}></div>
       <button class="btn primary big" style="width:100%" type="submit">Entrar</button>
-      ${S.db.demo ? '' : '<p class="center small" style="margin-top:16px"><a href="#" id="esqueci">Esqueci minha senha</a></p>'}
+      ${S.db.demo ? '' : '<p class="center small" style="margin:16px 0 0"><a href="#" id="esqueci">Esqueci minha senha</a></p>'}
     </form></div></div>`;
   $('#login').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -231,7 +240,7 @@ async function render() {
   try {
     const html = await VIEWS[rota]();
     if (seq !== renderSeq) return;
-    view.innerHTML = (S.db.demo ? '<div class="banner">Modo demonstração: os dados ficam só neste navegador.</div>' : '') + html;
+    view.innerHTML = (S.db.demo && rota !== 'painel' ? BANNER_DEMO : '') + html;
     AFTER[rota]?.();
   } catch (e) {
     if (seq !== renderSeq) return;
@@ -243,6 +252,7 @@ async function render() {
 // Telas
 // =============================================================
 const VIEWS = {};
+const BANNER_DEMO = '<div class="banner">Modo demonstração: os dados ficam só neste navegador.</div>';
 const AFTER = {};
 
 // ---------- Painel ----------
@@ -264,12 +274,12 @@ VIEWS.painel = async () => {
   const receita = sum(rec.filter((r) => r.competencia.startsWith(ym)), (r) => r.valor);
   const resultado = receita - total;
 
-  let comp = `<span class="muted">Sem dados de ${monthShort(ant)} para comparar</span>`;
+  let comp = `Sem gastos em ${monthName(ant).split(' ')[0]} para comparar`;
   if (totalAnt > 0) {
     const d = (total - totalAnt) / totalAnt * 100;
     const txt = `${Math.abs(d).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
     comp = Math.abs(d) < 0.05 ? `Igual a ${monthShort(ant)} (${money(totalAnt)})`
-      : `<span class="${d > 0 ? 'delta-up' : 'delta-down'}">${d > 0 ? '▲' : '▼'} ${txt}</span> vs. ${monthShort(ant)} (${money(totalAnt)})`;
+      : `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${txt}</span> em relação a ${monthName(ant).split(' ')[0]} (${money(totalAnt)})`;
   }
 
   const porCat = new Map();
@@ -284,24 +294,38 @@ VIEWS.painel = async () => {
   }).join('') : '<div class="empty">Nenhum gasto lançado neste mês.</div>';
 
   const proximos = abertos.slice(0, 6);
-  return `<div class="page-head"><h1>Painel</h1>${seletorMes(ym)}</div>
-    <div class="kpis">
-      <div class="card kpi hero"><div class="label">Gasto no mês</div><div class="value">${money(total)}</div><div class="sub">${comp}</div></div>
-      <div class="card kpi"><div class="label">Pago</div><div class="value pos">${money(pago)}</div><div class="sub">${doMes.length - abertos.length} de ${doMes.length} contas</div></div>
-      <div class="card kpi"><div class="label">A pagar</div><div class="value">${money(total - pago)}</div>
-        <div class="sub">${vencidos.length ? `<span class="neg">${vencidos.length} ${vencidos.length === 1 ? 'vencida' : 'vencidas'}</span>` : `${abertos.length} ${abertos.length === 1 ? 'conta' : 'contas'}`}</div></div>
-      <div class="card kpi hero-half"><div class="label">Receitas</div><div class="value">${money(receita)}</div>
-        <div class="sub">${receita ? 'Vendas lançadas no mês' : '<a href="#/receitas">Lançar receitas</a>'}</div></div>
-      <div class="card kpi hero-half"><div class="label">Resultado</div>
-        <div class="value ${receita ? (resultado >= 0 ? 'pos' : 'neg') : ''}">${receita ? money(resultado) : '—'}</div>
-        <div class="sub">${receita ? `Margem de ${pct(resultado, receita)}` : 'Aparece quando houver receitas'}</div></div>
-    </div>
-    <div class="grid2">
-      <div class="card"><h2>Gastos por categoria</h2><div class="bars">${barras}</div></div>
-      <div class="card" style="padding-bottom:6px"><h2>A pagar ${abertos.length > proximos.length ? `<a class="small" style="float:right;font-weight:500" href="#/lancamentos" data-act="ver-abertos">ver todos (${abertos.length})</a>` : ''}</h2>
-        ${proximos.length ? `<div class="list" style="border:0;box-shadow:none;margin:0 -16px">${proximos.map((l) => itemLancamento(l)).join('')}</div>`
-          : '<div class="empty">Tudo pago neste mês. 🎉</div>'}
+  const valVenc = sum(vencidos, (l) => l.valor);
+  const valAberto = total - pago - valVenc;
+  const [reais, cents] = money(total).split(',');
+  const parte = (v) => (total ? v / total * 100 : 0);
+  const nomeMes = monthName(ym).split(' ')[0];
+  return `<section class="statement">
+      ${S.db.demo ? BANNER_DEMO : ''}
+      <div class="st-top"><h1>Painel</h1>${seletorMes(ym)}</div>
+      <div class="st-total"><div class="st-label">Gasto em ${nomeMes}</div>
+        <div class="st-value">${reais}<span class="cents">,${cents}</span></div>
+        <div class="st-comp">${comp}</div></div>
+      <div class="split" role="img" aria-label="Pago ${money(pago)}, a pagar ${money(valAberto)}, vencido ${money(valVenc)}">
+        ${pago ? `<i class="s-pago" style="flex:${parte(pago)}"></i>` : ''}${valAberto ? `<i class="s-aberto" style="flex:${parte(valAberto)}"></i>` : ''}${valVenc ? `<i class="s-venc" style="flex:${parte(valVenc)}"></i>` : ''}
       </div>
+      <dl class="split-legend">
+        <div><dt><i class="s-pago"></i>Pago</dt><dd>${money(pago)}<small>${doMes.length - abertos.length} de ${doMes.length} contas</small></dd></div>
+        <div><dt><i class="s-aberto"></i>A pagar</dt><dd>${money(valAberto)}<small>${abertos.length - vencidos.length} no prazo</small></dd></div>
+        <div><dt><i class="s-venc"></i>Vencido</dt><dd>${money(valVenc)}<small>${vencidos.length} ${vencidos.length === 1 ? 'conta' : 'contas'}</small></dd></div>
+      </dl>
+    </section>
+    <section class="figures">
+      <div><div class="f-label">Receitas</div><div class="f-value">${receita ? money(receita) : '—'}</div>
+        <div class="f-sub">${receita ? 'vendas do mês' : '<a href="#/receitas">Lançar</a>'}</div></div>
+      <div><div class="f-label">Resultado</div><div class="f-value ${receita ? cor(resultado) : ''}">${receita ? money(resultado) : '—'}</div>
+        <div class="f-sub">${receita ? `margem de ${pct(resultado, receita)} sobre as vendas` : 'receitas menos gastos'}</div></div>
+    </section>
+    <div class="grid2">
+      <section><div class="panel-head"><h2>Para onde foi o dinheiro</h2></div><div class="bars">${barras}</div></section>
+      <section><div class="panel-head"><h2>Contas em aberto</h2>${abertos.length > proximos.length ? `<a href="#/lancamentos" data-act="ver-abertos">Ver todas (${abertos.length})</a>` : ''}</div>
+        ${proximos.length ? `<div class="list flat">${proximos.map((l) => itemLancamento(l)).join('')}</div>`
+          : '<div class="empty">Tudo pago neste mês.</div>'}
+      </section>
     </div>`;
 };
 
@@ -504,7 +528,7 @@ VIEWS.ajustes = async () => {
   const linhaCanal = (c) => `<div class="set-row ${c.ativo ? '' : 'off'}" data-canal="${c.id}">
       <div class="grow"><input class="input" value="${esc(c.nome)}" data-campo="nome" aria-label="Nome do canal"></div>
       <label class="toggle" style="margin:0"><input type="checkbox" data-campo="ativo" ${c.ativo ? 'checked' : ''}><span class="small">Ativo</span></label></div>`;
-  const linhaRec = (r) => `<div class="item ${r.ativo ? '' : 'paid'}" data-act="editar-rec" data-id="${r.id}" style="grid-template-columns:1fr auto">
+  const linhaRec = (r) => `<div class="item rec ${r.ativo ? '' : 'paid'}" data-act="editar-rec" data-id="${r.id}">
       <div style="min-width:0"><div class="desc">${esc(r.descricao)}</div>
       <div class="meta"><span class="tag"><i class="dot" style="background:${esc(cat(r.categoria_id).cor)}"></i>${esc(cat(r.categoria_id).nome)}</span>
       <span>Todo dia ${r.dia_vencimento}</span>${r.ativo ? '' : '<span class="badge late">Pausado</span>'}</div></div>
