@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 64" role="img" aria-label="Sócio Control">
+  <rect width="64" height="64" rx="16" fill="#0B8A6B"/>
+  <circle cx="25" cy="32" r="13" fill="none" stroke="#fff" stroke-width="5"/>
+  <circle cx="39" cy="32" r="13" fill="none" stroke="#fff" stroke-width="5" stroke-opacity=".55"/>
+  <text x="80" y="42" font-family="Inter, 'Segoe UI', Roboto, Arial, sans-serif" font-size="30" font-weight="700" letter-spacing="-0.5">
+    <tspan fill="#0F172A">Sócio</tspan><tspan fill="#0B8A6B" dx="7">Control</tspan>
+  </text>
+</svg>
