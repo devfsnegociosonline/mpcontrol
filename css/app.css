@@ -333,4 +333,3 @@ dialog form { display: flex; flex-direction: column; max-height: calc(100dvh - 2
 .statement .banner { margin: 0 0 14px; }
 .loading { padding: 40px; text-align: center; color: var(--ink-2); }
 @media (max-width: 600px) { .toolbar .btn.big { width: 100%; } }
-.brand span { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 2px; }
