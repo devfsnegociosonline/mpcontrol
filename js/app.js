@@ -335,43 +335,70 @@ VIEWS.painel = async () => {
 };
 
 // ---------- Lançamentos ----------
+const cabecalho = (titulo, sub, acoes = '') => `<div class="page-head"><div><h1>${titulo}</h1>${sub ? `<p class="page-sub">${sub}</p>` : ''}</div>${acoes ? `<div class="page-actions">${acoes}</div>` : ''}</div>`;
+
 VIEWS.lancamentos = async () => {
   const ym = S.mes;
-  const head = `<div class="page-head"><h1>Lançamentos</h1>${seletorMes(ym)}</div>
-    <div class="toolbar"><div class="seg" role="tablist">
+  const abas = `<div class="seg" role="tablist">
       <button class="${S.aba === 'despesas' ? 'on' : ''}" data-act="aba" data-v="despesas">Despesas</button>
-      <button class="${S.aba === 'receitas' ? 'on' : ''}" data-act="aba" data-v="receitas">Receitas</button></div>
-      ${S.aba === 'despesas' ? `<button class="btn primary big" data-act="novo">${I.plus} Novo lançamento</button>` : ''}</div>`;
-  if (S.aba === 'receitas') return head + await htmlReceitas(ym);
+      <button class="${S.aba === 'receitas' ? 'on' : ''}" data-act="aba" data-v="receitas">Receitas</button></div>`;
+  const acoes = seletorMes(ym) + (S.aba === 'despesas' ? `<button class="btn primary" data-act="novo">${I.plus} Novo lançamento</button>` : '');
+  const sub = S.aba === 'despesas' ? 'Contas do mês, com vencimento e pagamento' : 'Total vendido em cada canal no mês';
+  const head = cabecalho('Lançamentos', sub, acoes);
+  if (S.aba === 'receitas') return head + `<div class="toolbar">${abas}</div>` + await htmlReceitas(ym);
 
   await garantirRecorrentes(ym);
   const { de, ate } = monthRange(ym);
   const todos = await S.db.lancamentos(de, ate);
   const lista = todos.filter((l) => S.filtro === 'todos' || (S.filtro === 'pagos' ? l.pago : !l.pago));
-  const chip = (v, t, n) => `<button class="chip ${S.filtro === v ? 'on' : ''}" data-act="filtro" data-v="${v}">${t} (${n})</button>`;
+  const chip = (v, t, n) => `<button class="chip ${S.filtro === v ? 'on' : ''}" data-act="filtro" data-v="${v}">${t} <b>${n}</b></button>`;
   const abertos = todos.filter((l) => !l.pago);
-  return head + `<div class="chips" style="margin-bottom:14px">
-      ${chip('todos', 'Todos', todos.length)}${chip('abertos', 'A pagar', abertos.length)}${chip('pagos', 'Pagos', todos.length - abertos.length)}</div>
-    <div class="list table">${lista.length ? CABECALHO_LISTA + lista.map((l) => itemLancamento(l)).join('') : '<div class="empty">Nenhum lançamento aqui.</div>'}
+  return head + `<div class="toolbar">${abas}<div class="chips">
+      ${chip('todos', 'Todos', todos.length)}${chip('abertos', 'A pagar', abertos.length)}${chip('pagos', 'Pagos', todos.length - abertos.length)}</div></div>
+    <div class="list table">${lista.length ? CABECALHO_LISTA + lista.map((l) => itemLancamento(l)).join('') : '<div class="empty">Nenhum lançamento aqui. Use "Novo lançamento" para começar.</div>'}
       ${lista.length ? `<div class="list-foot"><span>${lista.length} ${lista.length === 1 ? 'lançamento' : 'lançamentos'}</span><span class="num">${money(sum(lista, (l) => l.valor))}</span></div>` : ''}
     </div>`;
 };
 
 async function htmlReceitas(ym) {
-  const rec = await S.db.receitas(`${ym}-01`, `${ym}-01`);
-  const valorDe = (id) => rec.find((r) => r.canal_id === id)?.valor;
+  const ant = addMonths(ym, -1);
+  const ini = addMonths(ym, -5);
+  const rec = await S.db.receitas(`${ini}-01`, `${ym}-01`);
+  const valorDe = (id, m = ym) => rec.find((r) => r.canal_id === id && r.competencia.startsWith(m))?.valor;
   const canais = S.canais.filter((c) => c.ativo || valorDe(c.id) != null);
-  const total = sum(rec, (r) => r.valor);
-  return `<form class="card" id="form-receitas" style="max-width:640px">
-    <h2>Receitas de ${monthName(ym)}</h2>
-    <p class="muted small" style="margin-top:-6px">Informe o total vendido em cada canal no mês. Deixe em branco o que não teve venda.</p>
-    ${canais.map((c) => `<div class="field"><label for="rc-${c.id}">${esc(c.nome)}</label>
-      <div class="money-input"><span>R$</span><input class="input" id="rc-${c.id}" data-canal="${c.id}" inputmode="decimal" placeholder="0,00" value="${moneyField(valorDe(c.id))}"></div></div>`).join('')
-      || '<p class="muted">Nenhum canal cadastrado. Crie em Ajustes.</p>'}
-    <div class="list-foot" style="margin:6px -16px 14px;border-radius:0"><span>Total do mês</span><span class="num" id="rc-total">${money(total)}</span></div>
-    <div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap">
-      <a class="btn" href="#/ajustes">Gerenciar canais</a>
-      <button class="btn primary" type="submit">Salvar receitas</button></div>
+  const totalAnt = sum(rec.filter((r) => r.competencia.startsWith(ant)), (r) => r.valor);
+  if (!canais.length) return `<div class="card empty">Nenhum canal de venda cadastrado. <a href="#/ajustes" data-act="ajustes-aba" data-v="canais">Cadastrar canais</a></div>`;
+  const meses = Array.from({ length: 6 }, (_, k) => addMonths(ini, k));
+  const totais = meses.map((m) => ({ m, v: sum(rec.filter((r) => r.competencia.startsWith(m)), (r) => r.valor) }));
+  const maior = Math.max(...totais.map((t) => t.v), 1);
+  const historico = `<section class="card rec-hist-card">
+      <div class="sec-head"><div><h2>Últimos 6 meses</h2><p class="page-sub">Total vendido por mês, somando todos os canais.</p></div></div>
+      <div class="rec-hist" data-max="${Math.max(...totais.filter((t) => t.m !== ym).map((t) => t.v), 0)}">${totais.map((t) => `<div class="rh-col ${t.m === ym ? 'on' : ''}" data-v="${t.v}" ${t.m === ym ? 'id="rh-atual"' : ''}>
+        <span class="rh-v">${t.v ? money(t.v).replace(/,\d\d$/, '') : '—'}</span>
+        <div class="rh-bar"><i style="height:${Math.round(t.v / maior * 100)}%"></i></div>
+        <span class="rh-m">${monthShort(t.m)}</span></div>`).join('')}</div>
+    </section>`;
+  return `<form class="rec-layout" id="form-receitas" data-ant="${totalAnt}"><div class="rec-main">
+    <section class="card">
+      <div class="sec-head"><div><h2>Vendas por canal</h2><p class="page-sub">Deixe em branco o canal que não teve venda.</p></div>
+        <a class="btn ghost" href="#/ajustes" data-act="ajustes-aba" data-v="canais">Gerenciar canais</a></div>
+      <div class="rec-grid">
+      ${canais.map((c) => {
+        const a = valorDe(c.id, ant);
+        return `<div class="rec-item"><label for="rc-${c.id}">${esc(c.nome)}</label>
+          <div class="money-input"><span>R$</span><input class="input" id="rc-${c.id}" data-canal="${c.id}" data-nome="${esc(c.nome)}" inputmode="decimal" placeholder="0,00" value="${moneyField(valorDe(c.id))}"></div>
+          <span class="rec-hint">${a != null ? `${monthName(ant).split(' ')[0]}: ${money(a)}` : `Sem venda em ${monthName(ant).split(' ')[0]}`}</span></div>`;
+      }).join('')}
+      </div>
+    </section>
+    ${historico}</div>
+    <aside class="card rec-resumo">
+      <div class="f-label">Total vendido em ${monthName(ym).split(' ')[0]}</div>
+      <div class="rec-total" id="rc-total">R$ 0,00</div>
+      <div class="f-sub" id="rc-comp"></div>
+      <div class="rec-dist" id="rc-dist"></div>
+      <button class="btn primary" type="submit" style="width:100%">Salvar receitas</button>
+    </aside>
   </form>`;
 }
 AFTER.lancamentos = () => {
@@ -379,7 +406,26 @@ AFTER.lancamentos = () => {
   if (!f) return;
   const inputs = $$('input[data-canal]', f);
   inputs.forEach(ligaCampoValor);
-  const atualizaTotal = () => { $('#rc-total').textContent = money(sum(inputs, (i) => parseMoney(i.value) || 0)); };
+  const cores = ['#1e9bff', '#1fd6a0', '#7c5cff', '#f59f00', '#ef5da8', '#14b8a6', '#64748b'];
+  const atualizaTotal = () => {
+    const vals = inputs.map((i) => ({ nome: i.dataset.nome, v: parseMoney(i.value) || 0 }));
+    const total = sum(vals, (x) => x.v);
+    const ant = Number(f.dataset.ant) || 0;
+    $('#rc-total').textContent = money(total);
+    const hist = $('.rec-hist'); const at = $('#rh-atual');
+    if (hist && at) {
+      const mx = Math.max(Number(hist.dataset.max) || 0, total, 1);
+      $$('.rh-col', hist).forEach((c) => {
+        const v = c === at ? total : Number(c.dataset.v) || 0;
+        $('.rh-bar i', c).style.height = `${Math.round(v / mx * 100)}%`;
+      });
+      $('.rh-v', at).textContent = total ? money(total).replace(/,\d\d$/, '') : '—';
+    }
+    $('#rc-comp').innerHTML = ant ? (() => { const d = (total - ant) / ant * 100; return `<span class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</span> em relação ao mês anterior (${money(ant)})`; })() : 'Sem vendas no mês anterior para comparar';
+    $('#rc-dist').innerHTML = total ? `<div class="split">${vals.filter((x) => x.v).map((x, k) => `<i style="flex:${x.v};background:${cores[vals.indexOf(x) % cores.length]}"></i>`).join('')}</div>
+      <ul class="rec-legend">${vals.map((x, k) => `<li><span><i class="dot" style="background:${cores[k % cores.length]}"></i>${esc(x.nome)}</span><b>${pct(x.v, total) || '0%'}</b></li>`).join('')}</ul>` : '<p class="muted small">Digite os valores para ver a participação de cada canal.</p>';
+  };
+  atualizaTotal();
   f.addEventListener('input', atualizaTotal);
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -399,12 +445,10 @@ AFTER.lancamentos = () => {
 // ---------- DRE ----------
 VIEWS.dre = async () => {
   const modo = S.dreModo;
-  const head = `<div class="page-head"><h1>DRE</h1>
-    <div style="display:flex;gap:10px;flex-wrap:wrap">
+  const head = cabecalho('DRE', modo === 'mensal' ? 'Resultado do mês: receitas menos despesas' : `Resultado de ${S.ano}, mês a mês`, `
       <div class="seg"><button class="${modo === 'mensal' ? 'on' : ''}" data-act="dre-modo" data-v="mensal">Mensal</button>
         <button class="${modo === 'anual' ? 'on' : ''}" data-act="dre-modo" data-v="anual">Anual</button></div>
-      ${modo === 'mensal' ? seletorMes(S.mes) : `<div class="month-switch"><button data-act="ano" data-d="-1" aria-label="Ano anterior">${I.prev}</button><span>${S.ano}</span><button data-act="ano" data-d="1" aria-label="Próximo ano">${I.next}</button></div>`}
-    </div></div>`;
+      ${modo === 'mensal' ? seletorMes(S.mes) : `<div class="month-switch"><button data-act="ano" data-d="-1" aria-label="Ano anterior">${I.prev}</button><span>${S.ano}</span><button data-act="ano" data-d="1" aria-label="Próximo ano">${I.next}</button></div>`}`);
   const nota = '<p class="muted small">Despesas pela data de vencimento (pagas e a pagar). Receitas pelo mês informado em Lançamentos › Receitas.</p>';
 
   if (modo === 'mensal') {
@@ -488,7 +532,7 @@ function montaDre(lanc, rec, meses) {
 VIEWS.busca = async () => {
   const b = S.busca;
   const opts = S.categorias.map((c) => `<option value="${c.id}" data-cor="${esc(c.cor)}" ${String(b.categoria_id) === String(c.id) ? 'selected' : ''}>${esc(c.nome)}${c.ativa ? '' : ' (inativa)'}</option>`).join('');
-  return `<div class="page-head"><h1>Busca</h1></div>
+  return `${cabecalho('Busca', 'Encontre qualquer lançamento por texto, categoria, período ou situação')}
     <form class="card filters" id="form-busca" style="margin-bottom:16px">
       <div class="field f-texto"><label for="b-texto">Descrição ou observação</label>
         <input class="input" id="b-texto" name="texto" type="search" placeholder="Ex.: Bling, frete, DAS..." value="${esc(b.texto)}"></div>
@@ -519,53 +563,79 @@ AFTER.busca = () => {
 };
 
 // ---------- Ajustes ----------
-VIEWS.ajustes = async () => {
-  const rec = await S.db.recorrentes();
-  const eu = meuPerfil();
-  const linhaCat = (c) => `<div class="set-row ${c.ativa ? '' : 'off'}" data-cat="${c.id}">
-      <input type="color" value="${esc(c.cor)}" data-campo="cor" aria-label="Cor">
-      <div class="grow"><input class="input" value="${esc(c.nome)}" data-campo="nome" aria-label="Nome da categoria"></div>
-      <label class="toggle" style="margin:0" title="Ativa"><input type="checkbox" data-campo="ativa" ${c.ativa ? 'checked' : ''}><span class="small">Ativa</span></label></div>`;
-  const linhaCanal = (c) => `<div class="set-row ${c.ativo ? '' : 'off'}" data-canal="${c.id}">
-      <div class="grow"><input class="input" value="${esc(c.nome)}" data-campo="nome" aria-label="Nome do canal"></div>
-      <label class="toggle" style="margin:0"><input type="checkbox" data-campo="ativo" ${c.ativo ? 'checked' : ''}><span class="small">Ativo</span></label></div>`;
-  const linhaRec = (r) => `<div class="item rec ${r.ativo ? '' : 'paid'}" data-act="editar-rec" data-id="${r.id}">
-      <div style="min-width:0"><div class="desc">${esc(r.descricao)}</div>
-      <div class="meta"><span class="tag"><i class="dot" style="background:${esc(cat(r.categoria_id).cor)}"></i>${esc(cat(r.categoria_id).nome)}</span>
-      <span>Todo dia ${r.dia_vencimento}</span>${r.ativo ? '' : '<span class="badge late">Pausado</span>'}</div></div>
-      <div class="amount">${money(r.valor)}</div></div>`;
+const SECOES_AJUSTES = [
+  { id: 'recorrentes', nome: 'Gastos recorrentes', desc: 'Assinaturas e contas fixas' },
+  { id: 'categorias', nome: 'Categorias', desc: 'Tipos de despesa' },
+  { id: 'canais', nome: 'Canais de venda', desc: 'Onde entram as receitas' },
+  { id: 'conta', nome: 'Minha conta', desc: 'Nome, tema e acesso' },
+];
 
-  return `<div class="page-head"><h1>Ajustes</h1></div>
-    <div class="settings-grid">
-      <div class="card"><h2>Gastos recorrentes</h2>
-        <p class="muted small" style="margin-top:-6px">Assinaturas e contas fixas. Entram sozinhas nos lançamentos de cada mês.</p>
-        <div class="list">${rec.length ? rec.map(linhaRec).join('') : '<div class="empty">Nenhum recorrente ainda.</div>'}</div>
-        <div class="add-row"><button class="btn" data-act="novo-rec">${I.plus} Novo recorrente</button></div>
+VIEWS.ajustes = async () => {
+  const aba = S.ajustesAba || 'recorrentes';
+  const nav = `<nav class="settings-nav" aria-label="Seções de ajustes">${SECOES_AJUSTES.map((x) =>
+    `<button class="${x.id === aba ? 'on' : ''}" data-act="ajustes-aba" data-v="${x.id}"><b>${x.nome}</b><span>${x.desc}</span></button>`).join('')}</nav>`;
+  let corpo = '';
+
+  if (aba === 'recorrentes') {
+    const rec = await S.db.recorrentes();
+    const ativos = rec.filter((r) => r.ativo);
+    corpo = `<div class="sec-head"><div><h2>Gastos recorrentes</h2><p class="page-sub">Entram sozinhos nos lançamentos de cada mês. ${ativos.length ? `${ativos.length} ${ativos.length === 1 ? 'ativo' : 'ativos'}, somando ${money(sum(ativos, (r) => r.valor))} por mês.` : ''}</p></div>
+        <button class="btn primary" data-act="novo-rec">${I.plus} Novo recorrente</button></div>
+      ${rec.length ? `<div class="grid-table">
+        <div class="gt-head gt-rec"><span>Descrição</span><span>Categoria</span><span>Vencimento</span><span>Situação</span><span class="r">Valor mensal</span></div>
+        ${rec.map((r) => `<div class="gt-row gt-rec ${r.ativo ? '' : 'off'}" data-act="editar-rec" data-id="${r.id}">
+          <span class="gt-main">${esc(r.descricao)}</span>
+          <span class="tag"><i class="dot" style="background:${esc(cat(r.categoria_id).cor)}"></i>${esc(cat(r.categoria_id).nome)}</span>
+          <span class="muted">Todo dia ${r.dia_vencimento}</span>
+          <span>${r.ativo ? '<span class="badge ok">Ativo</span>' : '<span class="badge soon">Pausado</span>'}</span>
+          <span class="r amount">${money(r.valor)}</span></div>`).join('')}
+      </div>` : '<div class="empty">Nenhum gasto recorrente ainda. Cadastre assinaturas como ERP, contador e ferramentas.</div>'}`;
+  }
+
+  if (aba === 'categorias' || aba === 'canais') {
+    const ehCat = aba === 'categorias';
+    const itens = ehCat ? S.categorias : S.canais;
+    corpo = `<div class="sec-head"><div><h2>${ehCat ? 'Categorias de despesa' : 'Canais de venda'}</h2>
+        <p class="page-sub">${ehCat ? 'Altere nome e cor quando quiser. Desative em vez de apagar, para manter o histórico.' : 'Marketplaces, e-commerce e outros canais. Cada um vira uma linha nas receitas.'}</p></div></div>
+      <div class="grid-table" id="lista-${ehCat ? 'cats' : 'canais'}">
+        <div class="gt-head gt-edit ${ehCat ? '' : 'no-color'}">${ehCat ? '<span>Cor</span>' : ''}<span>Nome</span><span class="r">Ativo</span></div>
+        ${itens.map((c) => {
+          const ativo = ehCat ? c.ativa : c.ativo;
+          return `<div class="gt-row gt-edit ${ehCat ? '' : 'no-color'} ${ativo ? '' : 'off'}" data-${ehCat ? 'cat' : 'canal'}="${c.id}">
+            ${ehCat ? `<input type="color" class="swatch" value="${esc(c.cor)}" data-campo="cor" aria-label="Cor de ${esc(c.nome)}">` : ''}
+            <input class="input inline" value="${esc(c.nome)}" data-campo="nome" aria-label="Nome">
+            <label class="switch r" title="${ativo ? 'Ativo' : 'Inativo'}"><input type="checkbox" data-campo="${ehCat ? 'ativa' : 'ativo'}" ${ativo ? 'checked' : ''}><i></i></label></div>`;
+        }).join('')}
+        <form class="gt-row gt-add" id="add-${ehCat ? 'cat' : 'canal'}">
+          <input class="input inline" name="nome" placeholder="${ehCat ? 'Nova categoria' : 'Novo canal (ex.: Loja própria)'}" required>
+          <button class="btn" type="submit">${I.plus} Adicionar</button></form>
+      </div>`;
+  }
+
+  if (aba === 'conta') {
+    const eu = meuPerfil();
+    corpo = `<div class="sec-head"><div><h2>Minha conta</h2><p class="page-sub">${esc(S.user.email || '')}</p></div>
+        <button class="btn danger" data-act="sair">Sair</button></div>
+      <div class="set-block">
+        <div class="set-label"><b>Seu nome</b><span>Aparece em "Lançado por" nos lançamentos.</span></div>
+        <form id="form-nome" class="add-row" style="margin:0"><input class="input" name="nome" value="${esc(eu?.nome || '')}" placeholder="Seu nome" aria-label="Seu nome" required>
+          <button class="btn" type="submit">Salvar</button></form>
       </div>
-      <div class="card"><h2>Categorias de despesa</h2>
-        <p class="muted small" style="margin-top:-6px">Altere nome e cor à vontade. Desative em vez de apagar, para manter o histórico.</p>
-        <div id="lista-cats">${S.categorias.map(linhaCat).join('')}</div>
-        <form class="add-row" id="add-cat"><input class="input" name="nome" placeholder="Nova categoria" required><button class="btn primary" type="submit">Adicionar</button></form>
+      <div class="set-block">
+        <div class="set-label"><b>Aparência</b><span>Tema claro ou escuro neste aparelho.</span></div>
+        <div class="seg"><button class="${temaAtual() === 'light' ? 'on' : ''}" data-act="tema-set" data-v="light">${I.sol} Claro</button>
+          <button class="${temaAtual() === 'dark' ? 'on' : ''}" data-act="tema-set" data-v="dark">${I.lua} Escuro</button></div>
       </div>
-      <div class="card"><h2>Canais de receita</h2>
-        <p class="muted small" style="margin-top:-6px">Marketplaces, e-commerce e outros canais de venda.</p>
-        <div id="lista-canais">${S.canais.map(linhaCanal).join('')}</div>
-        <form class="add-row" id="add-canal"><input class="input" name="nome" placeholder="Novo canal (ex.: Loja própria)" required><button class="btn primary" type="submit">Adicionar</button></form>
-      </div>
-      <div class="card"><h2>Minha conta</h2>
-        <form id="form-nome" class="add-row" style="margin-top:0"><input class="input" name="nome" value="${esc(eu?.nome || '')}" placeholder="Seu nome" aria-label="Seu nome" required>
-          <button class="btn" type="submit">Salvar nome</button></form>
-        <p class="muted small">${esc(S.user.email || '')}</p>
-        <div class="add-row"><button class="btn" data-act="tema-btn">${temaAtual() === 'dark' ? I.sol + ' Usar modo claro' : I.lua + ' Usar modo escuro'}</button>
-          <button class="btn danger" data-act="sair">Sair</button></div>
-      </div>
-      <div class="card"><h2>Instalar no celular</h2>
-        <p class="small" style="margin:0"><b>Android (Chrome):</b> menu ⋮ › <i>Instalar app</i> ou <i>Adicionar à tela inicial</i>.<br>
-        <b>iPhone (Safari):</b> botão Compartilhar › <i>Adicionar à Tela de Início</i>.</p>
-      </div>
-    </div>`;
+      <div class="set-block">
+        <div class="set-label"><b>Instalar no celular</b><span>Abre como aplicativo, sem loja.</span></div>
+        <p class="small" style="margin:0"><b>Android (Chrome):</b> menu ⋮ › Instalar app.<br><b>iPhone (Safari):</b> Compartilhar › Adicionar à Tela de Início.</p>
+      </div>`;
+  }
+
+  return cabecalho('Ajustes', 'Cadastros e preferências do sistema') + `<div class="settings">${nav}<section class="card settings-panel">${corpo}</section></div>`;
 };
 AFTER.ajustes = () => {
+  $('.settings-nav .on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   const salvaLinha = async (row, tipo) => {
     const id = Number(row.dataset[tipo]);
     const nome = $('[data-campo="nome"]', row).value.trim();
@@ -581,9 +651,9 @@ AFTER.ajustes = () => {
       toast('Salvo.');
     } catch (e) { falha(e); }
   };
-  $$('#lista-cats .set-row').forEach((r) => r.addEventListener('change', () => salvaLinha(r, 'cat')));
-  $$('#lista-canais .set-row').forEach((r) => r.addEventListener('change', () => salvaLinha(r, 'canal')));
-  const add = (sel, fn) => $(sel).addEventListener('submit', async (e) => {
+  $$('#lista-cats .gt-row[data-cat]').forEach((r) => r.addEventListener('change', () => salvaLinha(r, 'cat')));
+  $$('#lista-canais .gt-row[data-canal]').forEach((r) => r.addEventListener('change', () => salvaLinha(r, 'canal')));
+  const add = (sel, fn) => $(sel)?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const nome = e.target.nome.value.trim();
     if (!nome) return;
@@ -592,7 +662,7 @@ AFTER.ajustes = () => {
   const cores = ['#0891b2', '#db2777', '#65a30d', '#ea580c', '#4f46e5', '#0d9488', '#9333ea', '#ca8a04'];
   add('#add-cat', (nome) => S.db.salvarCategoria({ nome, cor: cores[S.categorias.length % cores.length], ordem: S.categorias.length + 1 }));
   add('#add-canal', (nome) => S.db.salvarCanal({ nome, ordem: S.canais.length + 1 }));
-  $('#form-nome').addEventListener('submit', async (e) => {
+  $('#form-nome')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     try { await S.db.salvarMeuNome(S.user.id, e.target.nome.value.trim()); await carregarBase(); toast('Nome salvo.'); } catch (err) { falha(err); }
   });
@@ -780,6 +850,8 @@ const ACOES = {
   async 'novo-rec'() { formRecorrente(); },
   async 'editar-rec'(el) { const r = (await S.db.recorrentes()).find((x) => x.id === Number(el.dataset.id)); if (r) formRecorrente(r); },
   async tema() { aplicaTema(temaAtual() === 'dark' ? 'light' : 'dark'); },
+  async 'ajustes-aba'(el) { S.ajustesAba = el.dataset.v; if (rotaAtual() === 'ajustes') render(); },
+  async 'tema-set'(el) { aplicaTema(el.dataset.v); render(); },
   async 'tema-btn'() { aplicaTema(temaAtual() === 'dark' ? 'light' : 'dark'); render(); },
   async sair() { await S.db.signOut(); },
   async recarregar() { render(); },
