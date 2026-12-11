@@ -1,5 +1,6 @@
 // mpcontrol: interface
 import { createDb } from './db.js';
+import { enhance } from './ui.js';
 import {
   money, parseMoney, moneyField, todayISO, currentYM, addMonths, monthRange, monthName, monthShort,
   fmtDate, fmtDay, fmtDateTime, daysBetween, esc, sum, pct, MESES_CURTOS,
@@ -92,6 +93,7 @@ function abrirDialogo(titulo, corpo, rodape, { onSubmit } = {}) {
     finally { if (btn) btn.disabled = false; }
   });
   $$('.money-input input', d).forEach(ligaCampoValor);
+  enhance(d);
   d.showModal();
   return { d, fechar };
 }
@@ -157,22 +159,23 @@ function blocoDia(l, mostraAno) {
 function itemLancamento(l, { mostraAno = false } = {}) {
   const c = cat(l.categoria_id);
   const mini = (ic) => ic.replace('<svg', '<svg width="14" height="14"');
+  const tag = `<span class="tag"><i class="dot" style="background:${esc(c.cor)}"></i>${esc(c.nome)}</span>`;
+  const icones = `${l.recorrente_id ? `<span class="ico" title="Recorrente" aria-label="Recorrente">${mini(I.repete)}</span>` : ''}${l.comprovante ? `<span class="ico" title="Tem comprovante" aria-label="Tem comprovante">${mini(I.clip)}</span>` : ''}`;
+  const status = statusBadge(l) || '<span class="muted">No prazo</span>';
   return `<div class="item ${l.pago ? 'paid' : ''}" data-act="editar" data-id="${l.id}">
     ${blocoDia(l, mostraAno)}
-    <div style="min-width:0">
-      <div class="desc">${esc(l.descricao)}</div>
-      <div class="meta">
-        <span class="tag"><i class="dot" style="background:${esc(c.cor)}"></i>${esc(c.nome)}</span>
-        ${statusBadge(l)}
-        ${l.recorrente_id ? `<span title="Recorrente" aria-label="Recorrente">${mini(I.repete)}</span>` : ''}
-        ${l.comprovante ? `<span title="Tem comprovante" aria-label="Tem comprovante">${mini(I.clip)}</span>` : ''}
-      </div>
+    <div class="main">
+      <div class="desc">${esc(l.descricao)}${icones ? `<span class="icons">${icones}</span>` : ''}</div>
+      <div class="meta">${tag}${statusBadge(l)}</div>
     </div>
+    <div class="col col-cat">${tag}</div>
+    <div class="col col-status">${status}</div>
     <div class="amount">${money(l.valor)}</div>
     <button class="check ${l.pago ? 'on' : ''}" data-act="pagar" data-id="${l.id}"
       aria-label="${l.pago ? 'Desmarcar pago' : 'Marcar como pago'}" title="${l.pago ? 'Pago' : 'Marcar como pago'}">${I.check}</button>
   </div>`;
 }
+const CABECALHO_LISTA = '<div class="list-head"><span>Venc.</span><span>Descrição</span><span>Categoria</span><span>Situação</span><span class="r">Valor</span><span class="r">Pago</span></div>';
 
 // ---------- Estrutura da página ----------
 function telaApp() {
@@ -242,6 +245,7 @@ async function render() {
     if (seq !== renderSeq) return;
     view.innerHTML = (S.db.demo ? BANNER_DEMO : '') + html;
     AFTER[rota]?.();
+    enhance(view);
   } catch (e) {
     if (seq !== renderSeq) return;
     view.innerHTML = `<div class="card"><p class="err">Não foi possível carregar: ${esc(e.message)}</p><button class="btn" data-act="recarregar">Tentar de novo</button></div>`;
@@ -299,7 +303,7 @@ VIEWS.painel = async () => {
   const [reais, cents] = money(total).split(',');
   const parte = (v) => (total ? v / total * 100 : 0);
   const nomeMes = monthName(ym).split(' ')[0];
-  return `<section class="statement">
+  return `<div class="dash-top"><section class="statement">
       <div class="st-top"><h1>Painel</h1>${seletorMes(ym)}</div>
       <div class="st-total"><div class="st-label">Gasto em ${nomeMes}</div>
         <div class="st-value">${reais}<span class="cents">,${cents}</span></div>
@@ -318,7 +322,7 @@ VIEWS.painel = async () => {
         <div class="f-sub">${receita ? 'vendas do mês' : '<a href="#/receitas">Lançar</a>'}</div></div>
       <div><div class="f-label">Resultado</div><div class="f-value ${receita ? cor(resultado) : ''}">${receita ? money(resultado) : '—'}</div>
         <div class="f-sub">${receita ? `margem de ${pct(resultado, receita)} sobre as vendas` : 'receitas menos gastos'}</div></div>
-    </section>
+    </section></div>
     <div class="grid2">
       <section><div class="panel-head"><h2>Para onde foi o dinheiro</h2></div><div class="bars">${barras}</div></section>
       <section><div class="panel-head"><h2>Contas em aberto</h2>${abertos.length > proximos.length ? `<a href="#/lancamentos" data-act="ver-abertos">Ver todas (${abertos.length})</a>` : ''}</div>
@@ -346,7 +350,7 @@ VIEWS.lancamentos = async () => {
   const abertos = todos.filter((l) => !l.pago);
   return head + `<div class="chips" style="margin-bottom:14px">
       ${chip('todos', 'Todos', todos.length)}${chip('abertos', 'A pagar', abertos.length)}${chip('pagos', 'Pagos', todos.length - abertos.length)}</div>
-    <div class="list">${lista.length ? lista.map((l) => itemLancamento(l)).join('') : '<div class="empty">Nenhum lançamento aqui.</div>'}
+    <div class="list table">${lista.length ? CABECALHO_LISTA + lista.map((l) => itemLancamento(l)).join('') : '<div class="empty">Nenhum lançamento aqui.</div>'}
       ${lista.length ? `<div class="list-foot"><span>${lista.length} ${lista.length === 1 ? 'lançamento' : 'lançamentos'}</span><span class="num">${money(sum(lista, (l) => l.valor))}</span></div>` : ''}
     </div>`;
 };
@@ -356,7 +360,7 @@ async function htmlReceitas(ym) {
   const valorDe = (id) => rec.find((r) => r.canal_id === id)?.valor;
   const canais = S.canais.filter((c) => c.ativo || valorDe(c.id) != null);
   const total = sum(rec, (r) => r.valor);
-  return `<form class="card" id="form-receitas" style="max-width:560px">
+  return `<form class="card" id="form-receitas" style="max-width:640px">
     <h2>Receitas de ${monthName(ym)}</h2>
     <p class="muted small" style="margin-top:-6px">Informe o total vendido em cada canal no mês. Deixe em branco o que não teve venda.</p>
     ${canais.map((c) => `<div class="field"><label for="rc-${c.id}">${esc(c.nome)}</label>
@@ -481,20 +485,16 @@ function montaDre(lanc, rec, meses) {
 // ---------- Busca ----------
 VIEWS.busca = async () => {
   const b = S.busca;
-  const opts = S.categorias.map((c) => `<option value="${c.id}" ${String(b.categoria_id) === String(c.id) ? 'selected' : ''}>${esc(c.nome)}${c.ativa ? '' : ' (inativa)'}</option>`).join('');
+  const opts = S.categorias.map((c) => `<option value="${c.id}" data-cor="${esc(c.cor)}" ${String(b.categoria_id) === String(c.id) ? 'selected' : ''}>${esc(c.nome)}${c.ativa ? '' : ' (inativa)'}</option>`).join('');
   return `<div class="page-head"><h1>Busca</h1></div>
-    <form class="card" id="form-busca" style="margin-bottom:14px">
-      <div class="field"><label for="b-texto">Procurar por descrição ou observação</label>
+    <form class="card filters" id="form-busca" style="margin-bottom:16px">
+      <div class="field f-texto"><label for="b-texto">Descrição ou observação</label>
         <input class="input" id="b-texto" name="texto" type="search" placeholder="Ex.: Bling, frete, DAS..." value="${esc(b.texto)}"></div>
-      <div class="row2">
-        <div class="field"><label for="b-cat">Categoria</label><select class="input" id="b-cat" name="categoria_id"><option value="">Todas</option>${opts}</select></div>
-        <div class="field"><label for="b-status">Situação</label><select class="input" id="b-status" name="status">
-          <option value="">Todas</option><option value="aberto" ${b.status === 'aberto' ? 'selected' : ''}>A pagar</option><option value="pago" ${b.status === 'pago' ? 'selected' : ''}>Pagas</option></select></div>
-      </div>
-      <div class="row2">
-        <div class="field" style="margin-bottom:0"><label for="b-de">Vencimento de</label><input class="input" id="b-de" name="de" type="date" value="${b.de}"></div>
-        <div class="field" style="margin-bottom:0"><label for="b-ate">até</label><input class="input" id="b-ate" name="ate" type="date" value="${b.ate}"></div>
-      </div>
+      <div class="field"><label for="b-cat">Categoria</label><select class="input" id="b-cat" name="categoria_id"><option value="">Todas</option>${opts}</select></div>
+      <div class="field"><label for="b-status">Situação</label><select class="input" id="b-status" name="status">
+        <option value="">Todas</option><option value="aberto" ${b.status === 'aberto' ? 'selected' : ''}>A pagar</option><option value="pago" ${b.status === 'pago' ? 'selected' : ''}>Pagas</option></select></div>
+      <div class="field"><label for="b-de">Vencimento de</label><input class="input" id="b-de" name="de" type="date" value="${b.de}"></div>
+      <div class="field"><label for="b-ate">Até</label><input class="input" id="b-ate" name="ate" type="date" value="${b.ate}"></div>
     </form>
     <div id="b-res"><div class="loading">Buscando...</div></div>`;
 };
@@ -507,7 +507,7 @@ AFTER.busca = () => {
     try {
       const lista = await S.db.buscar(S.busca);
       if (!document.body.contains(res)) return;
-      res.innerHTML = `<div class="list">${lista.length ? lista.map((l) => itemLancamento(l, { mostraAno: true })).join('') : '<div class="empty">Nada encontrado.</div>'}
+      res.innerHTML = `<div class="list table">${lista.length ? CABECALHO_LISTA + lista.map((l) => itemLancamento(l, { mostraAno: true })).join('') : '<div class="empty">Nada encontrado.</div>'}
         ${lista.length ? `<div class="list-foot"><span>${lista.length}${lista.length === 500 ? '+' : ''} resultados</span><span class="num">${money(sum(lista, (l) => l.valor))}</span></div>` : ''}</div>`;
     } catch (e) { res.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
   };
@@ -534,7 +534,7 @@ VIEWS.ajustes = async () => {
       <div class="amount">${money(r.valor)}</div></div>`;
 
   return `<div class="page-head"><h1>Ajustes</h1></div>
-    <div class="stack" style="max-width:720px">
+    <div class="settings-grid">
       <div class="card"><h2>Gastos recorrentes</h2>
         <p class="muted small" style="margin-top:-6px">Assinaturas e contas fixas. Entram sozinhas nos lançamentos de cada mês.</p>
         <div class="list">${rec.length ? rec.map(linhaRec).join('') : '<div class="empty">Nenhum recorrente ainda.</div>'}</div>
@@ -601,7 +601,7 @@ AFTER.ajustes = () => {
 // =============================================================
 function opcoesCategoria(selId) {
   return S.categorias.filter((c) => c.ativa || c.id === selId)
-    .map((c) => `<option value="${c.id}" ${c.id === selId ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
+    .map((c) => `<option value="${c.id}" data-cor="${esc(c.cor)}" ${c.id === selId ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
 }
 
 async function formLancamento(l = null) {
