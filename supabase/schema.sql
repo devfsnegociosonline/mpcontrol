@@ -197,6 +197,13 @@ drop policy if exists perfis_editar_proprio on public.perfis;
 create policy perfis_editar_proprio on public.perfis for update to authenticated
   using (id = auth.uid()) with check (id = auth.uid());
 
+-- Permissões das tabelas para usuários logados
+-- (projetos novos do Supabase não liberam isso automaticamente)
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.perfis, public.categorias, public.canais,
+  public.recorrentes, public.lancamentos, public.receitas to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
 -- visitantes sem login não têm acesso a nada
 revoke all on public.perfis, public.categorias, public.canais, public.recorrentes,
   public.lancamentos, public.receitas from anon;
