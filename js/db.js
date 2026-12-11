@@ -127,7 +127,7 @@ async function createSupabaseDb() {
 // =============================================================
 function createDemoDb() {
   const KEY = 'sociocontrol-demo-v1';
-  const USER = { id: 'demo-1', email: 'demo@sociocontrol' };
+  const USER = { id: 'demo-1', email: 'demo@mpcontrol' };
   let st = JSON.parse(localStorage.getItem(KEY) || 'null') || seed();
   const save = () => localStorage.setItem(KEY, JSON.stringify(st));
   const nextId = () => ++st.seq;

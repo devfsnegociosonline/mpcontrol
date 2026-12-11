@@ -1,8 +1,8 @@
 // Service worker: guarda os arquivos do app para abrir rápido.
 // Sempre tenta a rede primeiro, então atualizações aparecem na hora.
-const CACHE = 'sociocontrol-v2';
+const CACHE = 'mpcontrol-v3';
 const ARQUIVOS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/util.js', 'js/config.js',
-  'assets/logo-mark.svg', 'assets/icon-192.png', 'manifest.webmanifest'];
+  'assets/mark.svg', 'assets/icon-192.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));

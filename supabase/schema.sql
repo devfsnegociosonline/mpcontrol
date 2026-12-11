@@ -1,5 +1,5 @@
 -- =============================================================
--- Sócio Control: estrutura do banco (Supabase / Postgres)
+-- mpcontrol: estrutura do banco (Supabase / Postgres)
 -- Como usar: Supabase > SQL Editor > New query > cole tudo > Run.
 -- Pode rodar mais de uma vez sem problema.
 -- =============================================================

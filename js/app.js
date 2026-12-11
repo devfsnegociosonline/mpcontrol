@@ -1,4 +1,4 @@
-// Sócio Control: interface
+// mpcontrol: interface
 import { createDb } from './db.js';
 import {
   money, parseMoney, moneyField, todayISO, currentYM, addMonths, monthRange, monthName, monthShort,
@@ -49,7 +49,7 @@ function aplicaTema(t) {
   document.documentElement.dataset.theme = t;
   localStorage.setItem('sc-tema', t);
   const meta = $('meta[name="theme-color"]');
-  if (meta) meta.content = t === 'dark' ? '#12404c' : '#0f3b47';
+  if (meta) meta.content = t === 'dark' ? '#121e30' : '#ffffff';
   $$('[data-act="tema"]').forEach((b) => {
     b.innerHTML = t === 'dark' ? I.sol : I.lua;
     b.title = t === 'dark' ? 'Modo claro' : 'Modo escuro';
@@ -179,14 +179,14 @@ function telaApp() {
   const nav = ROTAS.map((r) => `<a href="#/${r.id}" data-rota="${r.id}">${r.icon}<span>${r.nome}</span></a>`).join('');
   $('#app').innerHTML = `<div class="app">
     <nav class="sidenav" aria-label="Menu">
-      <a class="brand" href="#/painel"><img src="assets/logo-mark.svg" alt=""><span>Sócio <b>Control</b></span></a>
+      <a class="brand" href="#/painel"><img src="assets/mark.svg" alt=""><span>mp<b>control</b></span></a>
       ${nav}
       <div class="spacer"></div>
       <div class="side-foot"><span>${esc(meuPerfil()?.nome || '')}</span><button class="btn ghost icon" data-act="tema"></button></div>
     </nav>
     <div>
       <header class="topbar">
-        <a class="brand" href="#/painel"><img src="assets/logo-mark.svg" alt=""><span>Sócio <b>Control</b></span></a>
+        <a class="brand" href="#/painel"><img src="assets/mark.svg" alt=""><span>mp<b>control</b></span></a>
         <button class="btn ghost icon" data-act="tema"></button>
       </header>
       <main id="view"></main>
@@ -198,8 +198,8 @@ function telaApp() {
 
 function telaLogin(msg = '') {
   $('#app').innerHTML = `<div class="login">
-    <div class="login-band"><div class="brand"><img src="assets/logo-mark.svg" alt=""><span>Sócio <b>Control</b></span></div>
-      <p>Os custos da empresa, conferidos pelos dois sócios.</p></div>
+    <div class="login-band"><div class="brand"><img src="assets/mark.svg" alt=""><span>mp<b>control</b></span></div>
+      <p>Controle de custos e resultado da empresa</p></div>
     <div class="card">
     ${S.db.demo ? '<div class="banner">Modo demonstração: os dados ficam só neste navegador. Clique em Entrar.</div>' : ''}
     <form id="login">
@@ -240,7 +240,7 @@ async function render() {
   try {
     const html = await VIEWS[rota]();
     if (seq !== renderSeq) return;
-    view.innerHTML = (S.db.demo && rota !== 'painel' ? BANNER_DEMO : '') + html;
+    view.innerHTML = (S.db.demo ? BANNER_DEMO : '') + html;
     AFTER[rota]?.();
   } catch (e) {
     if (seq !== renderSeq) return;
@@ -300,7 +300,6 @@ VIEWS.painel = async () => {
   const parte = (v) => (total ? v / total * 100 : 0);
   const nomeMes = monthName(ym).split(' ')[0];
   return `<section class="statement">
-      ${S.db.demo ? BANNER_DEMO : ''}
       <div class="st-top"><h1>Painel</h1>${seletorMes(ym)}</div>
       <div class="st-total"><div class="st-label">Gasto em ${nomeMes}</div>
         <div class="st-value">${reais}<span class="cents">,${cents}</span></div>

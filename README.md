@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo.png" alt="Sócio Control" width="300"></p>
+<p align="center"><img src="assets/logo.png" alt="mpcontrol" width="300"></p>
 
 Controle de custos e DRE dos sócios. App web simples (HTML/CSS/JS, sem build), hospedado no GitHub Pages, com dados no Supabase. Funciona no computador e pode ser instalado no celular (PWA).
 
