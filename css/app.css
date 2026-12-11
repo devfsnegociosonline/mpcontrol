@@ -67,7 +67,7 @@ a { color: var(--blue); text-underline-offset: 3px; }
 .app { min-height: 100dvh; }
 .app > div { min-width: 0; }
 .brand { display: flex; align-items: center; gap: 9px; text-decoration: none; color: var(--ink); font-weight: 800; font-size: 21px; letter-spacing: -.8px; }
-.brand img { width: 40px; height: 30px; }
+.brand img { width: 42px; height: 30px; }
 .brand b { font-weight: 500; color: var(--ink-2); }
 a.brand { color: var(--ink); }
 
