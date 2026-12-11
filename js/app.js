@@ -406,7 +406,7 @@ AFTER.lancamentos = () => {
   if (!f) return;
   const inputs = $$('input[data-canal]', f);
   inputs.forEach(ligaCampoValor);
-  const cores = ['#1e9bff', '#1fd6a0', '#7c5cff', '#f59f00', '#ef5da8', '#14b8a6', '#64748b'];
+  const cores = ['#00cfe3', '#0bdda7', '#7c5cff', '#f59f00', '#ef5da8', '#14b8a6', '#64748b'];
   const atualizaTotal = () => {
     const vals = inputs.map((i) => ({ nome: i.dataset.nome, v: parseMoney(i.value) || 0 }));
     const total = sum(vals, (x) => x.v);
