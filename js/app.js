@@ -179,14 +179,14 @@ function telaApp() {
   const nav = ROTAS.map((r) => `<a href="#/${r.id}" data-rota="${r.id}">${r.icon}<span>${r.nome}</span></a>`).join('');
   $('#app').innerHTML = `<div class="app">
     <nav class="sidenav" aria-label="Menu">
-      <a class="brand" href="#/painel"><img src="assets/mark.svg" alt=""><span>mp<b>control</b></span></a>
+      <a class="brand" href="#/painel"><img src="assets/mark.svg" alt=""><span>mpcontrol</span></a>
       ${nav}
       <div class="spacer"></div>
       <div class="side-foot"><span>${esc(meuPerfil()?.nome || '')}</span><button class="btn ghost icon" data-act="tema"></button></div>
     </nav>
     <div>
       <header class="topbar">
-        <a class="brand" href="#/painel"><img src="assets/mark.svg" alt=""><span>mp<b>control</b></span></a>
+        <a class="brand" href="#/painel"><img src="assets/mark.svg" alt=""><span>mpcontrol</span></a>
         <button class="btn ghost icon" data-act="tema"></button>
       </header>
       <main id="view"></main>
@@ -198,7 +198,7 @@ function telaApp() {
 
 function telaLogin(msg = '') {
   $('#app').innerHTML = `<div class="login">
-    <div class="login-band"><div class="brand"><img src="assets/mark.svg" alt=""><span>mp<b>control</b></span></div>
+    <div class="login-band"><div class="brand"><img src="assets/mark.svg" alt=""><span>mpcontrol</span></div>
       <p>Controle de custos e resultado da empresa</p></div>
     <div class="card">
     ${S.db.demo ? '<div class="banner">Modo demonstração: os dados ficam só neste navegador. Clique em Entrar.</div>' : ''}
