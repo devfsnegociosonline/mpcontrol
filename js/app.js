@@ -215,7 +215,7 @@ function telaLogin(msg = '', etapa = msg ? 'form' : 'inicio', emailPre = '') {
   const demo = S.db.demo ? '<div class="banner">Modo demonstração: os dados ficam só neste navegador.</div>' : '';
   let corpo;
   if (etapa === 'inicio') {
-    corpo = `${demo}<h2 class="login-tit">Acesse sua conta</h2>
+    corpo = `${demo}
       ${ultimo ? `<button class="acc-btn" type="button" data-login="ultimo">
           <span class="acc-ava">${esc(ultimo[0].toUpperCase())}</span>
           <span class="acc-txt"><b>${esc(ultimo)}</b><span class="selo">Último acesso</span></span>
