@@ -799,3 +799,5 @@ header .brand .logo-full { height: 24px; }
 /* Botão Entrar do login: fundo branco, texto e ícone verdes da marca */
 .login .login-entrar { color: #00A884; }
 .login .login-entrar:hover { color: #008f70; }
+/* Botões azuis do sistema: cantos de 10px (pedido 2026-12-12) */
+.btn.primary { border-radius: 10px; }
