@@ -752,3 +752,25 @@ header .brand .logo-full { height: 24px; }
 .sidenav .brand .logo-full { height: 24px; }
 .sidenav .brand { padding: 10px 12px 30px; }
 .acc-ava, .login .acc-ava { background: var(--rule); color: var(--ink-2); }
+
+/* ===== Login conceitual (fundo escuro + marca Mercadão) ===== */
+.login { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100dvh; padding: 40px 20px 72px;
+  background: radial-gradient(60% 70% at 70% 30%, rgba(31, 190, 170, .28), transparent 70%), radial-gradient(50% 60% at 15% 90%, rgba(0, 150, 170, .14), transparent 70%), linear-gradient(160deg, #0a2c31 0%, #061a1e 100%); }
+:root[data-theme="dark"] .login { background: radial-gradient(60% 70% at 70% 30%, rgba(31, 190, 170, .28), transparent 70%), linear-gradient(160deg, #0a2c31 0%, #061a1e 100%); }
+.login-mark { position: absolute; right: -6%; top: -8%; height: 118%; width: auto; opacity: .07; transform: rotate(-12deg); pointer-events: none; user-select: none;
+  -webkit-mask-image: radial-gradient(70% 70% at 40% 40%, #000 40%, transparent 100%); mask-image: radial-gradient(70% 70% at 40% 40%, #000 40%, transparent 100%); }
+.login-wrap { position: relative; z-index: 1; width: 100%; max-width: 1040px; display: grid; gap: 28px; justify-items: center; }
+.login .login-band { margin: 0; }
+.login .login-band .brand .logo-full { color: #fff; height: 36px; }
+.login .card { width: 100%; max-width: 400px; box-shadow: 0 24px 60px rgba(0, 0, 0, .35); border: 0; }
+:root[data-theme="dark"] .login .card { background: var(--sheet); }
+.login-foot { position: absolute; z-index: 1; bottom: 20px; left: 0; right: 0; margin: 0; text-align: center; font-size: 12px; color: rgba(255, 255, 255, .55); }
+@media (min-width: 900px) {
+  .login-wrap { grid-template-columns: 1fr 400px; align-items: center; justify-items: start; gap: 48px; }
+  .login .login-band .brand .logo-full { height: 46px; }
+  .login-mark { right: -14%; height: 112%; top: -6%; }
+}
+@media (max-width: 899px) { .login-mark { right: -55%; top: -2%; height: 62%; } }
+.login-wrap { grid-template-columns: minmax(0, 1fr); }
+.login-wrap > * { min-width: 0; }
+@media (min-width: 900px) { .login-wrap { grid-template-columns: minmax(0, 1fr) 400px; } }

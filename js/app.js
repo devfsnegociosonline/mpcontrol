@@ -232,8 +232,12 @@ function telaLogin(msg = '', etapa = msg ? 'form' : 'inicio', emailPre = '') {
     </form>`;
   }
   $('#app').innerHTML = `<div class="login">
-    <div class="login-band"><div class="brand">${logo()}</div></div>
-    <div class="card">${corpo}</div></div>`;
+    <img class="login-mark" src="assets/mercadao-marca.svg" alt="" aria-hidden="true">
+    <div class="login-wrap">
+      <div class="login-band"><div class="brand">${logo()}</div></div>
+      <div class="card">${corpo}</div>
+    </div>
+    <p class="login-foot">© ${new Date().getFullYear()} Mercadão da Pesca</p></div>`;
 
   $('[data-login="ultimo"]')?.addEventListener('click', () => { telaLogin('', 'form', ultimo); $('#senha').focus(); });
   $('[data-login="email"]')?.addEventListener('click', () => { telaLogin('', 'form', ''); $('#email').focus(); });
