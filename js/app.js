@@ -201,31 +201,53 @@ function telaApp() {
   aplicaTema(temaAtual());
 }
 
-function telaLogin(msg = '') {
-  $('#app').innerHTML = `<div class="login">
-    <div class="login-band"><div class="brand"><img src="assets/mark.svg" alt=""><span>mpcontrol</span></div>
-      <p>Controle de custos e resultado da empresa</p></div>
-    <div class="card">
-    ${S.db.demo ? '<div class="banner">Modo demonstração: os dados ficam só neste navegador. Clique em Entrar.</div>' : ''}
+const ULTIMO_EMAIL = 'mpc-ultimo-email';
+const IC_ENTRAR = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg>';
+const IC_SETA = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>';
+
+function telaLogin(msg = '', etapa = msg ? 'form' : 'inicio', emailPre = '') {
+  const ultimo = localStorage.getItem(ULTIMO_EMAIL) || '';
+  const demo = S.db.demo ? '<div class="banner">Modo demonstração: os dados ficam só neste navegador.</div>' : '';
+  let corpo;
+  if (etapa === 'inicio') {
+    corpo = `${demo}<h2 class="login-tit">Acesse sua conta</h2>
+      ${ultimo ? `<button class="acc-btn" type="button" data-login="ultimo">
+          <span class="acc-ava">${esc(ultimo[0].toUpperCase())}</span>
+          <span class="acc-txt"><b>${esc(ultimo)}</b><span class="selo">Último acesso</span></span>
+          <span class="acc-ico">${IC_SETA}</span></button>` : ''}
+      <button class="btn ${ultimo ? '' : 'primary'} big login-email" type="button" data-login="email">${IC_ENTRAR}<span>${ultimo ? 'Entrar com outro e-mail' : 'Entrar com e-mail'}</span></button>`;
+  } else {
+    corpo = `${demo}<button class="login-voltar" type="button" data-login="voltar">${I.prev} Voltar</button>
     <form id="login">
       ${msg ? `<p class="err">${esc(msg)}</p>` : ''}
-      <div class="field"><label for="email">E-mail</label><input class="input" id="email" type="email" autocomplete="username" ${S.db.demo ? '' : 'required'}></div>
-      <div class="field"><label for="senha">Senha</label><input class="input" id="senha" type="password" autocomplete="current-password" ${S.db.demo ? '' : 'required'}></div>
-      <button class="btn primary big" style="width:100%" type="submit">Entrar</button>
-      ${S.db.demo ? '' : '<p class="center small" style="margin:16px 0 0"><a href="#" id="esqueci">Esqueci minha senha</a></p>'}
-    </form></div></div>`;
-  $('#login').addEventListener('submit', async (e) => {
+      <div class="field"><label for="email">E-mail</label><input class="input" id="email" type="email" autocomplete="username" value="${esc(emailPre)}" ${S.db.demo ? '' : 'required'}></div>
+      <div class="field"><div class="label-row"><label for="senha">Senha</label>${S.db.demo ? '' : '<a href="#" id="esqueci" class="esqueci">Esqueci a senha</a>'}</div>
+        <input class="input" id="senha" type="password" autocomplete="current-password" ${S.db.demo ? '' : 'required'}></div>
+      <button class="btn primary big login-email" type="submit"><span>Entrar</span>${IC_SETA}</button>
+    </form>`;
+  }
+  $('#app').innerHTML = `<div class="login">
+    <div class="login-band"><div class="brand"><img src="assets/mark.svg" alt=""><span>mpcontrol</span></div></div>
+    <div class="card">${corpo}</div></div>`;
+
+  $('[data-login="ultimo"]')?.addEventListener('click', () => { telaLogin('', 'form', ultimo); $('#senha').focus(); });
+  $('[data-login="email"]')?.addEventListener('click', () => { telaLogin('', 'form', ''); $('#email').focus(); });
+  $('[data-login="voltar"]')?.addEventListener('click', () => telaLogin('', 'inicio'));
+  $('#login')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const btn = $('#login button');
+    const btn = $('#login button[type="submit"]');
+    const email = $('#email').value.trim();
     btn.disabled = true; btn.textContent = 'Entrando...';
-    try { await S.db.signIn($('#email').value.trim(), $('#senha').value); }
-    catch (err) { telaLogin(err.message); }
+    try {
+      await S.db.signIn(email, $('#senha').value);
+      if (email) localStorage.setItem(ULTIMO_EMAIL, email);
+    } catch (err) { telaLogin(err.message, 'form', email); }
   });
   $('#esqueci')?.addEventListener('click', async (e) => {
     e.preventDefault();
     const email = $('#email').value.trim();
-    if (!email) return telaLogin('Digite seu e-mail acima e clique de novo em "Esqueci minha senha".');
-    try { await S.db.resetPassword(email); toast('Enviamos um link para seu e-mail.'); } catch (err) { telaLogin(err.message); }
+    if (!email) return telaLogin('Digite seu e-mail e clique de novo em "Esqueci a senha".', 'form');
+    try { await S.db.resetPassword(email); toast('Enviamos um link para seu e-mail.'); } catch (err) { telaLogin(err.message, 'form', email); }
   });
 }
 
