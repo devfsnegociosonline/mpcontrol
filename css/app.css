@@ -729,3 +729,22 @@ header .brand .logo-full { height: 24px; }
 .login .login-voltar { margin-bottom: 22px; font-size: 14px; }
 .login .err { margin-bottom: 16px; }
 @media (max-width: 480px) { .login .card { padding: 28px 22px 24px; } .login .login-band .brand .logo-full { height: 36px; } }
+
+/* ===== Login: proporcional ao sistema ===== */
+.login .login-band { margin-bottom: 22px; }
+.login .login-band .brand .logo-full { height: 34px; }
+.login .card { width: min(400px, 100%); padding: 28px 28px 26px; border-radius: 16px; }
+.login .login-tit { font-size: 17px; margin: 0 0 18px; }
+.login .acc-btn { padding: 12px 14px; gap: 12px; border-radius: 12px; margin-bottom: 10px; }
+.login .acc-ava { width: 36px; height: 36px; font-size: 15px; }
+.login .acc-txt { gap: 3px; }
+.login .acc-txt b { font-size: 13.5px; }
+.login .selo { font-size: 11px; padding: 1px 8px; }
+.login .field { gap: 6px; margin-bottom: 14px; }
+.login .field label, .login .label-row label { font-size: 13px; }
+.login .input { height: 42px; font-size: 14px; border-radius: 10px; padding: 0 13px; }
+.login .btn.big, .login .login-email { min-height: 42px; font-size: 14px; border-radius: 10px; margin-top: 2px; }
+.login .esqueci { font-size: 12px; }
+.login .login-voltar { margin-bottom: 16px; font-size: 13px; }
+.login .err { margin-bottom: 12px; }
+@media (max-width: 480px) { .login .card { padding: 24px 20px 22px; } .login .login-band .brand .logo-full { height: 30px; } }
