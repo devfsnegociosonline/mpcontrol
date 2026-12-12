@@ -217,7 +217,7 @@ function telaLogin(msg = '', etapa = msg ? 'form' : 'inicio', emailPre = '') {
   if (etapa === 'inicio') {
     corpo = `${demo}
       ${ultimo ? `<button class="acc-btn" type="button" data-login="ultimo">
-          <span class="acc-ava">${esc(ultimo[0].toUpperCase())}</span>
+          <span class="acc-ava"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
           <span class="acc-txt"><b>${esc(ultimo)}</b><span class="selo">Último acesso</span></span>
           <span class="acc-ico">${IC_SETA}</span></button>` : ''}
       <button class="btn ${ultimo ? '' : 'primary'} big login-email" type="button" data-login="email">${IC_ENTRAR}<span>${ultimo ? 'Entrar com outro e-mail' : 'Entrar com e-mail'}</span></button>`;

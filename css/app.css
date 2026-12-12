@@ -751,3 +751,4 @@ header .brand .logo-full { height: 24px; }
 .sidenav .brand .logo-full { height: 22px; }
 .sidenav .brand .logo-full { height: 24px; }
 .sidenav .brand { padding: 10px 12px 30px; }
+.acc-ava, .login .acc-ava { background: var(--rule); color: var(--ink-2); }
