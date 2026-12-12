@@ -2,7 +2,7 @@
 // - supabase: produção
 // - demo: dados de exemplo guardados no navegador (para testar sem banco)
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { monthRange, addMonths, todayISO } from './util.js';
+import { monthRange, addMonths, todayISO, vencimentoRecorrente } from './util.js';
 
 const SUPABASE_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
 
@@ -145,6 +145,7 @@ function createDemoDb() {
       { id: 3, nome: 'Marketing', cor: '#d97706', ativa: true, ordem: 3 },
       { id: 4, nome: 'Impostos/taxas', cor: '#dc2626', ativa: true, ordem: 4 },
       { id: 5, nome: 'Extras/imprevistos', cor: '#7c3aed', ativa: true, ordem: 5 },
+      { id: 6, nome: 'Pessoal/folha', cor: '#0891b2', ativa: true, ordem: 6 },
     ];
     s.canais = [
       { id: 1, nome: 'Mercado Livre', ativo: true, ordem: 1 },
@@ -156,6 +157,8 @@ function createDemoDb() {
       { id: 1, descricao: 'ERP Bling', categoria_id: 1, valor: 185, dia_vencimento: 10, ativo: true, inicio: ini },
       { id: 2, descricao: 'Canva Pro', categoria_id: 1, valor: 34.9, dia_vencimento: 15, ativo: true, inicio: ini },
       { id: 3, descricao: 'Contador', categoria_id: 4, valor: 450, dia_vencimento: 5, ativo: true, inicio: ini },
+      { id: 4, descricao: 'Salário funcionário', categoria_id: 6, valor: 2200, dia_vencimento: 1, tipo_data: 'util', dia_util: 5, antecipar: false, ativo: true, inicio: ini },
+      { id: 5, descricao: 'Adiantamento funcionário', categoria_id: 6, valor: 880, dia_vencimento: 20, tipo_data: 'fixo', antecipar: true, ativo: true, inicio: ini },
     ];
     s.lancamentos = [];
     s.receitas = [];
@@ -240,11 +243,11 @@ function createDemoDb() {
         if (m < r.inicio.slice(0, 7)) m = r.inicio.slice(0, 7);
         for (; m <= alvo; m = addMonths(m, 1)) {
           if (st.lancamentos.some((l) => l.recorrente_id === r.id && l.vencimento.startsWith(m))) continue;
-          const ultimo = Number(monthRange(m).ate.slice(8));
+          const venc = vencimentoRecorrente(r, m);
           st.lancamentos.push({
             id: nextId(), descricao: r.descricao, categoria_id: r.categoria_id, valor: r.valor,
-            vencimento: `${m}-${String(Math.min(r.dia_vencimento, ultimo)).padStart(2, '0')}`,
-            pago: m < todayISO().slice(0, 7), data_pagamento: m < todayISO().slice(0, 7) ? `${m}-${String(Math.min(r.dia_vencimento, ultimo)).padStart(2, '0')}` : null,
+            vencimento: venc,
+            pago: m < todayISO().slice(0, 7), data_pagamento: m < todayISO().slice(0, 7) ? venc : null,
             observacao: null, comprovante: null, recorrente_id: r.id,
             criado_por: null, criado_em: new Date().toISOString(), atualizado_por: null, atualizado_em: null,
           });

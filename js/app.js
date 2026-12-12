@@ -4,6 +4,7 @@ import { enhance } from './ui.js';
 import {
   money, parseMoney, moneyField, todayISO, currentYM, addMonths, monthRange, monthName, monthShort,
   fmtDate, fmtDay, fmtDateTime, daysBetween, esc, sum, pct, MESES_CURTOS,
+  vencimentoRecorrente, descreverVencimento,
 } from './util.js';
 
 const S = {
@@ -609,7 +610,7 @@ VIEWS.ajustes = async () => {
         ${rec.map((r) => `<div class="gt-row gt-rec ${r.ativo ? '' : 'off'}" data-act="editar-rec" data-id="${r.id}">
           <span class="gt-main">${esc(r.descricao)}</span>
           <span class="tag"><i class="dot" style="background:${esc(cat(r.categoria_id).cor)}"></i>${esc(cat(r.categoria_id).nome)}</span>
-          <span class="muted">Todo dia ${r.dia_vencimento}</span>
+          <span class="muted">${esc(descreverVencimento(r))}</span>
           <span>${r.ativo ? '<span class="badge ok">Ativo</span>' : '<span class="badge soon">Pausado</span>'}</span>
           <span class="r amount">${money(r.valor)}</span></div>`).join('')}
       </div>` : '<div class="empty">Nenhum gasto recorrente ainda. Cadastre assinaturas como ERP, contador e ferramentas.</div>'}`;
@@ -802,14 +803,21 @@ async function alternarPago(l) {
 
 async function formRecorrente(r = null) {
   const novo = !r;
-  r = r || { descricao: '', categoria_id: S.categorias.find((c) => c.ativa)?.id, valor: '', dia_vencimento: 10, ativo: true };
+  r = r || { descricao: '', categoria_id: S.categorias.find((c) => c.ativa)?.id, valor: '', dia_vencimento: 10, ativo: true, tipo_data: 'fixo', dia_util: 5, antecipar: true };
+  const tipo = r.tipo_data === 'util' ? 'util' : 'fixo';
   const corpo = `
     <div class="field"><label for="r-desc">Descrição</label><input class="input" id="r-desc" name="descricao" value="${esc(r.descricao)}" placeholder="Ex.: ERP Bling" required></div>
     <div class="field"><label for="r-cat">Categoria</label><select class="input" id="r-cat" name="categoria_id">${opcoesCategoria(r.categoria_id)}</select></div>
+    <div class="field"><label for="r-valor">Valor mensal</label><div class="money-input"><span>R$</span><input class="input" id="r-valor" name="valor" inputmode="decimal" value="${moneyField(r.valor)}" placeholder="0,00" required></div></div>
     <div class="row2">
-      <div class="field"><label for="r-valor">Valor mensal</label><div class="money-input"><span>R$</span><input class="input" id="r-valor" name="valor" inputmode="decimal" value="${moneyField(r.valor)}" placeholder="0,00" required></div></div>
-      <div class="field"><label for="r-dia">Dia do vencimento</label><input class="input" id="r-dia" name="dia" type="number" min="1" max="31" value="${r.dia_vencimento}" required></div>
+      <div class="field"><label for="r-tipo">Vencimento</label><select class="input" id="r-tipo" name="tipo_data">
+        <option value="fixo" ${tipo === 'fixo' ? 'selected' : ''}>Dia fixo do mês</option>
+        <option value="util" ${tipo === 'util' ? 'selected' : ''}>Dia útil do mês</option></select></div>
+      <div class="field" data-tipo="fixo"><label for="r-dia">Dia</label><input class="input" id="r-dia" name="dia" type="number" min="1" max="31" value="${r.dia_vencimento}"></div>
+      <div class="field" data-tipo="util"><label for="r-util">Qual dia útil</label><input class="input" id="r-util" name="dia_util" type="number" min="1" max="22" value="${r.dia_util || 5}"></div>
     </div>
+    <label class="toggle" data-tipo="fixo"><input type="checkbox" name="antecipar" ${r.antecipar ? 'checked' : ''}> Se cair em fim de semana ou feriado, antecipar para o dia útil anterior</label>
+    <p class="muted small venc-previa" id="r-previa"></p>
     ${novo ? `<div class="field"><label for="r-inicio">Começa em</label><select class="input" id="r-inicio" name="inicio">
         <option value="${currentYM()}">${monthName(currentYM())}</option><option value="${addMonths(currentYM(), 1)}">${monthName(addMonths(currentYM(), 1))}</option></select></div>`
       : `<label class="toggle"><input type="checkbox" name="ativo" ${r.ativo ? 'checked' : ''}> Ativo (desmarque para pausar)</label>`}
@@ -820,12 +828,16 @@ async function formRecorrente(r = null) {
     onSubmit: async (f) => {
       const fd = new FormData(f);
       const valor = parseMoney(fd.get('valor'));
-      const dia = Number(fd.get('dia'));
+      const tipoData = fd.get('tipo_data') === 'util' ? 'util' : 'fixo';
+      const dia = tipoData === 'fixo' ? Number(fd.get('dia')) : (Number(r.dia_vencimento) || 1);
+      const diaUtil = Number(fd.get('dia_util'));
       const descricao = fd.get('descricao').trim();
       if (!descricao) { toast('Preencha a descrição.'); return false; }
       if (Number.isNaN(valor) || valor <= 0) { toast('Informe um valor válido.'); return false; }
       if (!(dia >= 1 && dia <= 31)) { toast('Dia deve ser de 1 a 31.'); return false; }
-      const dados = { id: r.id, descricao, valor, dia_vencimento: dia, categoria_id: Number(fd.get('categoria_id')) };
+      if (tipoData === 'util' && !(diaUtil >= 1 && diaUtil <= 22)) { toast('Dia útil deve ser de 1 a 22.'); return false; }
+      const dados = { id: r.id, descricao, valor, dia_vencimento: dia, categoria_id: Number(fd.get('categoria_id')),
+        tipo_data: tipoData, dia_util: tipoData === 'util' ? diaUtil : null, antecipar: tipoData === 'fixo' && fd.get('antecipar') === 'on' };
       if (novo) {
         delete dados.id;
         dados.inicio = fd.get('inicio') + '-01';
@@ -843,6 +855,17 @@ async function formRecorrente(r = null) {
       render();
     },
   });
+  const atualizarVenc = () => {
+    const t = $('#r-tipo', d).value;
+    d.querySelectorAll('[data-tipo]').forEach((el) => { el.hidden = el.dataset.tipo !== t; });
+    const prev = { tipo_data: t, dia_vencimento: Number($('#r-dia', d).value) || 1, dia_util: Number($('#r-util', d).value) || 5,
+      antecipar: d.querySelector('[name=antecipar]').checked };
+    const prox = [currentYM(), addMonths(currentYM(), 1), addMonths(currentYM(), 2)].map((ym) => fmtDate(vencimentoRecorrente(prev, ym)));
+    $('#r-previa', d).textContent = `Próximos vencimentos: ${prox.join(', ')}`;
+  };
+  d.querySelectorAll('#r-tipo, #r-dia, #r-util, [name=antecipar]').forEach((el) => el.addEventListener('input', atualizarVenc));
+  d.querySelectorAll('#r-tipo, [name=antecipar]').forEach((el) => el.addEventListener('change', atualizarVenc));
+  atualizarVenc();
   $('#r-excluir', d)?.addEventListener('click', async () => {
     if (!(await confirmar(`Excluir o recorrente "${esc(r.descricao)}"? Os lançamentos já criados continuam.`, { ok: 'Excluir', perigo: true }))) return;
     try { await S.db.apagarRecorrente(r.id); fechar(); toast('Recorrente excluído.'); render(); } catch (e) { falha(e); }
