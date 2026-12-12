@@ -708,3 +708,24 @@ header .brand .logo-full { height: 24px; }
 .side-foot .side-user { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .top-acts { display: flex; gap: 2px; }
 [data-act="sair"]:hover { color: var(--red); }
+
+/* ===== Login: tamanhos e espaçamentos ===== */
+.login { padding: 32px 20px; }
+.login .login-band { margin-bottom: 28px; }
+.login .login-band .brand .logo-full { height: 42px; }
+.login .card { width: min(440px, 100%); padding: 36px 36px 32px; border-radius: 20px; }
+.login .login-tit { font-size: 21px; font-weight: 800; letter-spacing: -.4px; margin: 0 0 24px; }
+.login .banner { margin-bottom: 20px; }
+.login .acc-btn { padding: 16px 18px; gap: 14px; border-radius: 14px; margin-bottom: 14px; }
+.login .acc-ava { width: 44px; height: 44px; font-size: 17px; }
+.login .acc-txt { gap: 5px; }
+.login .acc-txt b { font-size: 15px; }
+.login .selo { font-size: 12px; padding: 2px 10px; }
+.login .field { gap: 8px; margin-bottom: 18px; }
+.login .field label, .login .label-row label { font-size: 14px; }
+.login .input { height: 50px; font-size: 15px; border-radius: 12px; padding: 0 16px; }
+.login .btn.big, .login .login-email { min-height: 52px; font-size: 15.5px; border-radius: 12px; font-weight: 700; margin-top: 4px; }
+.login .esqueci { font-size: 13px; }
+.login .login-voltar { margin-bottom: 22px; font-size: 14px; }
+.login .err { margin-bottom: 16px; }
+@media (max-width: 480px) { .login .card { padding: 28px 22px 24px; } .login .login-band .brand .logo-full { height: 36px; } }
