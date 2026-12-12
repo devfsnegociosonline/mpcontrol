@@ -702,3 +702,9 @@ input.swatch::-moz-color-swatch { border: 0; border-radius: 50%; }
 .brand .logo-full { display: block; width: auto; height: 26px; color: var(--ink); }
 .login-band .brand .logo-full { height: 40px; }
 header .brand .logo-full { height: 24px; }
+
+/* Sair */
+.side-foot { gap: 2px; }
+.side-foot .side-user { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-acts { display: flex; gap: 2px; }
+[data-act="sair"]:hover { color: var(--red); }

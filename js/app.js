@@ -34,6 +34,7 @@ const I = {
   plus: svg('<path d="M12 5v14M5 12h14"/>', 'stroke-width="2.5"'),
   sol: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
   lua: svg('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
+  sair: svg('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>'),
   x: svg('<path d="M18 6 6 18M6 6l12 12"/>'),
   clip: svg('<path d="m21.4 11-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/>'),
   repete: svg('<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>'),
@@ -187,12 +188,12 @@ function telaApp() {
       <a class="brand" href="#/painel">${logo()}</a>
       ${nav}
       <div class="spacer"></div>
-      <div class="side-foot"><span>${esc(meuPerfil()?.nome || '')}</span><button class="btn ghost icon" data-act="tema"></button></div>
+      <div class="side-foot"><span class="side-user">${esc(meuPerfil()?.nome || '')}</span><button class="btn ghost icon" data-act="tema"></button><button class="btn ghost icon" data-act="sair" title="Sair" aria-label="Sair">${I.sair}</button></div>
     </nav>
     <div>
       <header class="topbar">
         <a class="brand" href="#/painel">${logo()}</a>
-        <button class="btn ghost icon" data-act="tema"></button>
+        <div class="top-acts"><button class="btn ghost icon" data-act="tema"></button><button class="btn ghost icon" data-act="sair" title="Sair" aria-label="Sair">${I.sair}</button></div>
       </header>
       <main id="view"></main>
     </div>
