@@ -233,7 +233,7 @@ function telaLogin(msg = '', etapa = 'form', emailPre = '') {
     </div>
     <p class="login-foot">© ${new Date().getFullYear()} Mercadão da Pesca</p></div>`;
 
-  setTimeout(() => (email0 ? $('#senha') : $('#email'))?.focus(), 0);
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) setTimeout(() => (email0 ? $('#senha') : $('#email'))?.focus(), 0);
   $('#login')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = $('#login button[type="submit"]');

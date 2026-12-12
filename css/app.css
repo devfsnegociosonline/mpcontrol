@@ -787,3 +787,5 @@ header .brand .logo-full { height: 24px; }
 .login-form .input::placeholder { color: #9aa3af; }
 .login .login-entrar { height: 40px; min-width: 116px; padding: 0 24px; border-radius: 8px; justify-content: center; }
 @media (max-width: 480px) { .login .card { padding: 28px 22px 24px; } .login .login-entrar { min-width: 92px; padding: 0 18px; } .login-acoes { gap: 10px; } .login-ajuda { white-space: nowrap; font-size: 12.5px; } }
+/* iPhone dá zoom ao focar campo com fonte menor que 16px */
+@media (max-width: 600px), (pointer: coarse) { .login .input, .login-form .input { font-size: 16px; } }
