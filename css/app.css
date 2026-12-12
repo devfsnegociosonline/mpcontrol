@@ -748,3 +748,4 @@ header .brand .logo-full { height: 24px; }
 .login .login-voltar { margin-bottom: 16px; font-size: 13px; }
 .login .err { margin-bottom: 12px; }
 @media (max-width: 480px) { .login .card { padding: 24px 20px 22px; } .login .login-band .brand .logo-full { height: 30px; } }
+.sidenav .brand .logo-full { height: 22px; }
