@@ -217,12 +217,12 @@ function telaLogin(msg = '', etapa = 'form', emailPre = '') {
   const corpo = `${demo}
     <form id="login" class="login-form">
       ${msg ? `<p class="err">${esc(msg)}</p>` : ''}
-      <div class="field"><label for="email">E-mail</label><input class="input" id="email" type="email" autocomplete="username" placeholder="nome@exemplo.com.br" value="${esc(email0)}" ${S.db.demo ? '' : 'required'}></div>
+      <div class="field"><div class="label-row"><label for="email">E-mail</label>${ultimo ? `<span class="selo" id="selo-ultimo"${email0 === ultimo ? '' : ' hidden'}>Último acesso</span>` : ''}</div><input class="input" id="email" type="email" autocomplete="username" placeholder="nome@exemplo.com.br" value="${esc(email0)}" ${S.db.demo ? '' : 'required'}></div>
       <div class="field"><label for="senha">Senha</label>
         <input class="input" id="senha" type="password" autocomplete="current-password" placeholder="Sua senha" ${S.db.demo ? '' : 'required'}></div>
       <div class="login-acoes">
         ${S.db.demo ? '<span></span>' : '<span class="login-ajuda">Esqueceu a senha? <a href="#" id="esqueci" class="esqueci">Recuperar</a></span>'}
-        <button class="btn primary login-entrar" type="submit">Entrar</button>
+        <button class="btn login-entrar" type="submit">${IC_ENTRAR}<span>Entrar</span></button>
       </div>
     </form>`;
   $('#app').innerHTML = `<div class="login">
@@ -234,6 +234,7 @@ function telaLogin(msg = '', etapa = 'form', emailPre = '') {
     <p class="login-foot">© ${new Date().getFullYear()} Mercadão da Pesca</p></div>`;
 
   if (matchMedia('(hover: hover) and (pointer: fine)').matches) setTimeout(() => (email0 ? $('#senha') : $('#email'))?.focus(), 0);
+  $('#email')?.addEventListener('input', (e) => { const sl = $('#selo-ultimo'); if (sl) sl.hidden = e.target.value.trim() !== ultimo; });
   $('#login')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = $('#login button[type="submit"]');

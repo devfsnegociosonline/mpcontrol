@@ -789,3 +789,10 @@ header .brand .logo-full { height: 24px; }
 @media (max-width: 480px) { .login .card { padding: 28px 22px 24px; } .login .login-entrar { min-width: 92px; padding: 0 18px; } .login-acoes { gap: 10px; } .login-ajuda { white-space: nowrap; font-size: 12.5px; } }
 /* iPhone dá zoom ao focar campo com fonte menor que 16px */
 @media (max-width: 600px), (pointer: coarse) { .login .input, .login-form .input { font-size: 16px; } }
+/* Botão Entrar sem cor com ícone + selo último acesso */
+.login .login-entrar { display: inline-flex; align-items: center; gap: 8px; background: #fff; color: var(--ink); border: 1px solid var(--rule); font-weight: 700; }
+.login .login-entrar:hover { background: var(--bg, #f5f7fa); }
+:root[data-theme="dark"] .login .login-entrar { background: transparent; color: var(--ink); }
+.login-form .label-row { align-items: center; margin-bottom: 8px; }
+.login-form .label-row label { margin-bottom: 0; }
+.login-form .selo[hidden] { display: none; }
