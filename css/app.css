@@ -774,3 +774,16 @@ header .brand .logo-full { height: 24px; }
 .login-wrap { grid-template-columns: minmax(0, 1fr); }
 .login-wrap > * { min-width: 0; }
 @media (min-width: 900px) { .login-wrap { grid-template-columns: minmax(0, 1fr) 400px; } }
+
+/* ===== Cartão de login no padrão da referência ===== */
+.login .card { padding: 40px 32px 36px; border-radius: 14px; }
+.login-form .field { margin-bottom: 18px; }
+.login-form .field label { display: block; font-size: 12px; font-weight: 500; color: var(--ink); margin-bottom: 8px; }
+.login-form .input { height: 44px; border-radius: 8px; }
+.login-acoes { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 30px; }
+.login-ajuda { font-size: 13px; color: var(--ink); }
+.login-acoes .esqueci { font-weight: 700; color: var(--ink); text-decoration: none; }
+.login-acoes .esqueci:hover { text-decoration: underline; }
+.login-form .input::placeholder { color: #9aa3af; }
+.login .login-entrar { height: 40px; min-width: 116px; padding: 0 24px; border-radius: 8px; justify-content: center; }
+@media (max-width: 480px) { .login .card { padding: 28px 22px 24px; } .login .login-entrar { min-width: 92px; padding: 0 18px; } .login-acoes { gap: 10px; } .login-ajuda { white-space: nowrap; font-size: 12.5px; } }

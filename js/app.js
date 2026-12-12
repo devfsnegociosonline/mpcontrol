@@ -210,27 +210,21 @@ const ULTIMO_EMAIL = 'mpc-ultimo-email';
 const IC_ENTRAR = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg>';
 const IC_SETA = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>';
 
-function telaLogin(msg = '', etapa = msg ? 'form' : 'inicio', emailPre = '') {
+function telaLogin(msg = '', etapa = 'form', emailPre = '') {
   const ultimo = localStorage.getItem(ULTIMO_EMAIL) || '';
+  const email0 = emailPre || ultimo;
   const demo = S.db.demo ? '<div class="banner">Modo demonstração: os dados ficam só neste navegador.</div>' : '';
-  let corpo;
-  if (etapa === 'inicio') {
-    corpo = `${demo}
-      ${ultimo ? `<button class="acc-btn" type="button" data-login="ultimo">
-          <span class="acc-ava"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
-          <span class="acc-txt"><b>${esc(ultimo)}</b><span class="selo">Último acesso</span></span>
-          <span class="acc-ico">${IC_SETA}</span></button>` : ''}
-      <button class="btn ${ultimo ? '' : 'primary'} big login-email" type="button" data-login="email">${IC_ENTRAR}<span>${ultimo ? 'Entrar com outro e-mail' : 'Entrar com e-mail'}</span></button>`;
-  } else {
-    corpo = `${demo}<button class="login-voltar" type="button" data-login="voltar">${I.prev} Voltar</button>
-    <form id="login">
+  const corpo = `${demo}
+    <form id="login" class="login-form">
       ${msg ? `<p class="err">${esc(msg)}</p>` : ''}
-      <div class="field"><label for="email">E-mail</label><input class="input" id="email" type="email" autocomplete="username" value="${esc(emailPre)}" ${S.db.demo ? '' : 'required'}></div>
-      <div class="field"><div class="label-row"><label for="senha">Senha</label>${S.db.demo ? '' : '<a href="#" id="esqueci" class="esqueci">Esqueci a senha</a>'}</div>
-        <input class="input" id="senha" type="password" autocomplete="current-password" ${S.db.demo ? '' : 'required'}></div>
-      <button class="btn primary big login-email" type="submit"><span>Entrar</span>${IC_SETA}</button>
+      <div class="field"><label for="email">E-mail</label><input class="input" id="email" type="email" autocomplete="username" placeholder="nome@exemplo.com.br" value="${esc(email0)}" ${S.db.demo ? '' : 'required'}></div>
+      <div class="field"><label for="senha">Senha</label>
+        <input class="input" id="senha" type="password" autocomplete="current-password" placeholder="Sua senha" ${S.db.demo ? '' : 'required'}></div>
+      <div class="login-acoes">
+        ${S.db.demo ? '<span></span>' : '<span class="login-ajuda">Esqueceu a senha? <a href="#" id="esqueci" class="esqueci">Recuperar</a></span>'}
+        <button class="btn primary login-entrar" type="submit">Entrar</button>
+      </div>
     </form>`;
-  }
   $('#app').innerHTML = `<div class="login">
     <img class="login-mark" src="assets/mercadao-marca.svg" alt="" aria-hidden="true">
     <div class="login-wrap">
@@ -239,9 +233,7 @@ function telaLogin(msg = '', etapa = msg ? 'form' : 'inicio', emailPre = '') {
     </div>
     <p class="login-foot">© ${new Date().getFullYear()} Mercadão da Pesca</p></div>`;
 
-  $('[data-login="ultimo"]')?.addEventListener('click', () => { telaLogin('', 'form', ultimo); $('#senha').focus(); });
-  $('[data-login="email"]')?.addEventListener('click', () => { telaLogin('', 'form', ''); $('#email').focus(); });
-  $('[data-login="voltar"]')?.addEventListener('click', () => telaLogin('', 'inicio'));
+  setTimeout(() => (email0 ? $('#senha') : $('#email'))?.focus(), 0);
   $('#login')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = $('#login button[type="submit"]');
