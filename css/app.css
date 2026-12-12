@@ -796,7 +796,6 @@ header .brand .logo-full { height: 24px; }
 .login-form .label-row { align-items: center; margin-bottom: 8px; }
 .login-form .label-row label { margin-bottom: 0; }
 .login-form .selo[hidden] { display: none; }
-/* Botão Entrar do login com degradê da marca (aprovado 2026-12-12) */
-.login .login-entrar { background: linear-gradient(90deg, #00CFE3, #0BDDA7); border: 0; color: #0b2a33; }
-.login .login-entrar:hover { filter: brightness(1.05); background: linear-gradient(90deg, #00CFE3, #0BDDA7); }
-:root[data-theme="dark"] .login .login-entrar { background: linear-gradient(90deg, #00CFE3, #0BDDA7); color: #0b2a33; }
+/* Botão Entrar do login: fundo branco, texto e ícone verdes da marca */
+.login .login-entrar { color: #00A884; }
+.login .login-entrar:hover { color: #008f70; }
