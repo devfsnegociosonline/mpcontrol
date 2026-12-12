@@ -796,5 +796,3 @@ header .brand .logo-full { height: 24px; }
 .login-form .label-row { align-items: center; margin-bottom: 8px; }
 .login-form .label-row label { margin-bottom: 0; }
 .login-form .selo[hidden] { display: none; }
-/* Botões azuis mais arredondados (aprovado 10px) */
-.btn.primary { border-radius: 10px; }
