@@ -802,3 +802,13 @@ header .brand .logo-full { height: 24px; }
 :root[data-theme="dark"] .login .login-entrar { background: var(--blue); color: #fff; }
 /* Botões azuis do sistema: cantos de 10px (pedido 2026-12-12) */
 .btn.primary { border-radius: 10px; }
+
+/* Login: rótulo flutuante dentro do campo (sobe ao clicar/digitar) */
+.login-form .field.fl { position: relative; margin-bottom: 14px; }
+.login-form .fl .input { height: 56px; padding: 22px 14px 6px; border-radius: 12px; }
+.login-form .fl label { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); margin: 0; font-size: 15px; font-weight: 400; color: var(--ink-2); pointer-events: none; transition: top .15s ease, font-size .15s ease, transform .15s ease; }
+.login-form .fl .input:focus + label,
+.login-form .fl .input:not(:placeholder-shown) + label,
+.login-form .fl .input:-webkit-autofill + label { top: 9px; transform: none; font-size: 12px; }
+.login-form .fl .selo { position: absolute; right: 12px; top: 8px; font-size: 10.5px; padding: 1px 8px; }
+.login-acoes { margin-top: 24px; }

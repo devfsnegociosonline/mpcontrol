@@ -1,6 +1,6 @@
 // Service worker: guarda os arquivos do app para abrir rápido.
 // Sempre tenta a rede primeiro, então atualizações aparecem na hora.
-const CACHE = 'mpcontrol-v42';
+const CACHE = 'mpcontrol-v43';
 const ARQUIVOS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/util.js', 'js/ui.js', 'js/config.js',
   'assets/mark.svg', 'assets/mercadao-marca.svg', 'assets/icon-192.png', 'manifest.webmanifest'];
 

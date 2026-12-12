@@ -217,9 +217,8 @@ function telaLogin(msg = '', etapa = 'form', emailPre = '') {
   const corpo = `${demo}
     <form id="login" class="login-form">
       ${msg ? `<p class="err">${esc(msg)}</p>` : ''}
-      <div class="field"><div class="label-row"><label for="email">E-mail</label>${ultimo ? `<span class="selo" id="selo-ultimo"${email0 === ultimo ? '' : ' hidden'}>Último acesso</span>` : ''}</div><input class="input" id="email" type="email" autocomplete="username" placeholder="nome@exemplo.com.br" value="${esc(email0)}" ${S.db.demo ? '' : 'required'}></div>
-      <div class="field"><label for="senha">Senha</label>
-        <input class="input" id="senha" type="password" autocomplete="current-password" placeholder="Sua senha" ${S.db.demo ? '' : 'required'}></div>
+      <div class="field fl"><input class="input" id="email" type="email" autocomplete="username" placeholder=" " value="${esc(email0)}" ${S.db.demo ? '' : 'required'}><label for="email">E-mail</label>${ultimo ? `<span class="selo" id="selo-ultimo"${email0 === ultimo ? '' : ' hidden'}>Último acesso</span>` : ''}</div>
+      <div class="field fl"><input class="input" id="senha" type="password" autocomplete="current-password" placeholder=" " ${S.db.demo ? '' : 'required'}><label for="senha">Senha</label></div>
       <div class="login-acoes">
         ${S.db.demo ? '<span></span>' : '<span class="login-ajuda">Esqueceu a senha? <a href="#" id="esqueci" class="esqueci">Recuperar</a></span>'}
         <button class="btn login-entrar" type="submit">${IC_ENTRAR}<span>Entrar</span></button>
