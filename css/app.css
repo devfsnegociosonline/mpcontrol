@@ -872,3 +872,35 @@ header .brand .logo-full { height: 24px; }
 :root[data-theme="dark"] .v-devol { color: #6ddcab; }
 @media (max-width: 760px) { .k-saldo { grid-column: 1 / -1; } }
 .kpis-socio .kpi-v { margin-top: 4px; }
+
+/* ===== Sócio: produtos ===== */
+.gt-sprod { grid-template-columns: minmax(120px, 1fr) minmax(0, 2.4fr) 70px 120px 130px; }
+.gt-sprod .sku { font-size: 12.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gt-sprod .amount, .gt-entrada .amount { font-weight: 700; white-space: nowrap; }
+.gt-entrada { grid-template-columns: 100px minmax(0, 1fr) 80px 140px; }
+@media (max-width: 760px) {
+  .gt-head.gt-sprod, .gt-head.gt-entrada { display: none; }
+  .gt-sprod { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+  .gt-sprod > :nth-child(1) { grid-row: 2; }
+  .gt-sprod > :nth-child(2) { grid-row: 1; }
+  .gt-sprod > :nth-child(3) { display: none; }
+  .gt-sprod > :nth-child(4) { grid-row: 2; grid-column: 2; font-size: 12.5px; }
+  .gt-sprod > :nth-child(5) { grid-row: 1; grid-column: 2; }
+  .gt-entrada { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+  .gt-entrada > :nth-child(1) { grid-row: 2; font-size: 12.5px; }
+  .gt-entrada > :nth-child(2) { grid-row: 1; }
+  .gt-entrada > :nth-child(3) { display: none; }
+}
+.im-res { border: 1px solid var(--rule); background: var(--paper); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; font-size: 13.5px; }
+.im-res p { margin: 0 0 6px; }
+.im-res ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); }
+.im-res.err-box { background: var(--red-soft); border-color: transparent; color: var(--red); }
+.im-res.err-box ul { color: var(--red); }
+.im-tot { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.im-tot span { display: block; font-size: 12px; color: var(--ink-2); font-weight: 600; }
+.im-tot b { font-size: 17px; font-weight: 800; white-space: nowrap; }
+.im-itens { margin-top: 10px; max-height: 220px; overflow: auto; border-top: 1px solid var(--rule); }
+.im-itens > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--rule); font-size: 13px; }
+.im-itens > div > span:first-child { min-width: 0; font-weight: 600; }
+.im-itens small { display: block; color: var(--ink-2); font-weight: 500; font-size: 11.5px; }
+.im-itens > div > span:last-child { white-space: nowrap; color: var(--ink-2); }

@@ -30,6 +30,8 @@ const I = {
   busca: nav('<circle cx="10.5" cy="10.5" r="6.5" class="fill"/><path d="m15.5 15.5 5 5"/>'),
   ajustes: nav('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.6" class="fill"/><circle cx="9" cy="17" r="2.6" class="fill"/>'),
   socio: nav('<circle cx="8.5" cy="8" r="3.5" class="fill"/><circle cx="16.5" cy="9.5" r="2.8"/><path d="M2.5 20c.6-3.6 3-5.6 6-5.6s5.4 2 6 5.6z" class="fill"/><path d="M15.5 14.6c2.8-.3 5.2 1.4 6 5.4h-4.3"/>'),
+  upload: svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>'),
+  baixar: svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>'),
   balanca: svg('<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3.5 3.5 0 0 0 6 0zM19 7l-3 7a3.5 3.5 0 0 0 6 0z"/>'),
   entrada: svg('<path d="M12 4v12M6 10l6 6 6-6M5 20h14"/>'),
   saida: svg('<path d="M12 20V8M6 14l6-6 6 6M5 4h14"/>'),
@@ -601,7 +603,23 @@ function resumoAportes(lista) {
   return { aportado, devolvido, saldo: r2(aportado - devolvido) };
 }
 
-VIEWS.socio = async () => {
+const abasSocio = () => {
+  const aba = S.socioAba || 'aportes';
+  return `<div class="toolbar"><div class="seg" role="tablist">
+    <button class="${aba === 'aportes' ? 'on' : ''}" data-act="socio-aba" data-v="aportes">Aportes</button>
+    <button class="${aba === 'produtos' ? 'on' : ''}" data-act="socio-aba" data-v="produtos">Produtos do ${SOCIO}</button></div></div>`;
+};
+VIEWS.socio = async () => ((S.socioAba || 'aportes') === 'produtos' ? viewProdutosSocio() : viewAportes());
+AFTER.socio = () => {
+  const f = $('#sp-filtro');
+  if (f) f.addEventListener('input', () => {
+    const t = normalizaTexto(f.value);
+    $$('#sp-lista .gt-row').forEach((r) => { r.hidden = t && !r.dataset.busca.includes(t); });
+  });
+};
+const normalizaTexto = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+async function viewAportes() {
   const lista = await S.db.aportes();
   const { aportado, devolvido, saldo } = resumoAportes(lista);
   let corrente = 0;
@@ -613,7 +631,7 @@ VIEWS.socio = async () => {
   const head = cabecalho(`Aportes do ${SOCIO}`, `O que o ${SOCIO} colocou na empresa e o que já foi devolvido a ele. Não entra no DRE.`,
     `<button class="btn verde" data-act="socio-mov" data-tipo="devolucao">${I.saida} Registrar acerto</button>
      <button class="btn primary" data-act="socio-mov" data-tipo="aporte">${I.plus} Registrar aporte</button>`);
-  return head + `
+  return head + abasSocio() + `
     <div class="kpis kpis-socio">
       <div class="kpi k-saldo"><div class="k-top"><span class="f-label">Saldo a devolver ao ${SOCIO}</span></div><div class="kpi-v">${money(saldo)}</div>
         <div class="f-sub">${aportado ? `${pct(devolvido, aportado) || '0%'} já devolvido` : 'Nenhum aporte registrado'}</div>
@@ -633,7 +651,154 @@ VIEWS.socio = async () => {
           <span class="r muted">${money(a.saldo)}</span></div>`).join('')}
       </div>` : `<div class="empty">${lista.length ? 'Nada neste filtro.' : `Nenhum movimento ainda. Use "Registrar aporte" quando o ${SOCIO} colocar dinheiro ou pagar algo da empresa.`}</div>`}
     </section>`;
-};
+}
+
+// ---------- Sócio: produtos que ele colocou na empresa ----------
+// Cada planilha importada vira uma entrada; o custo fica guardado em cada item.
+function resumoProdutosSocio(entradas) {
+  const porSku = new Map();
+  for (const e of [...entradas].sort((a, b) => a.data.localeCompare(b.data) || a.id - b.id)) {
+    for (const it of e.itens || []) {
+      const p = porSku.get(it.sku) || { sku: it.sku, nome: it.nome, qtd: 0, valor: 0, custo: 0 };
+      p.nome = it.nome; p.qtd += Number(it.quantidade); p.valor = r2(p.valor + it.quantidade * it.custo); p.custo = Number(it.custo);
+      porSku.set(it.sku, p);
+    }
+  }
+  const produtos = [...porSku.values()].sort((a, b) => a.nome.localeCompare(b.nome));
+  return { produtos, porSku, valor: r2(sum(produtos, (p) => p.valor)), pecas: sum(produtos, (p) => p.qtd) };
+}
+const valorEntrada = (e) => r2(sum(e.itens || [], (x) => x.quantidade * x.custo));
+const pecasEntrada = (e) => sum(e.itens || [], (x) => x.quantidade);
+
+async function viewProdutosSocio() {
+  const entradas = await S.db.socioEntradas();
+  const { produtos, valor, pecas } = resumoProdutosSocio(entradas);
+  const devolvido = 0; // vem dos fechamentos (custo das peças do sócio vendidas)
+  const saldo = r2(valor - devolvido);
+  const ver = S.socioProdVer || 'produtos';
+  const chip = (v, t, n) => `<button class="chip ${ver === v ? 'on' : ''}" data-act="socio-prod-ver" data-v="${v}">${t} <b>${n}</b></button>`;
+  const head = cabecalho(`Produtos do ${SOCIO}`, `Mercadoria que o ${SOCIO} colocou na empresa para vender. O custo volta para ele conforme as peças são vendidas.`,
+    `<a class="btn" href="assets/modelo-produtos-lucas.xlsx" download="modelo-produtos-${SOCIO.toLowerCase()}.xlsx">${I.baixar} Baixar modelo</a>
+     <button class="btn primary" data-act="socio-importar">${I.upload} Importar planilha</button>`);
+  let tabela = '';
+  if (!entradas.length) {
+    tabela = `<div class="empty">Nenhuma entrada ainda. Baixe o modelo, preencha SKU, Produto, Quantidade e Custo unitário, e use "Importar planilha".</div>`;
+  } else if (ver === 'produtos') {
+    tabela = `<div class="grid-table" id="sp-lista">
+      <div class="gt-head gt-sprod"><span>SKU</span><span>Produto</span><span class="r">Peças</span><span class="r">Custo unitário</span><span class="r">Valor</span></div>
+      ${produtos.map((p) => `<div class="gt-row gt-sprod" data-busca="${esc(normalizaTexto(p.sku + ' ' + p.nome))}">
+        <span class="muted sku">${esc(p.sku)}</span><span class="gt-main">${esc(p.nome)}</span>
+        <span class="r">${p.qtd}</span><span class="r muted">${money(p.custo)}</span><span class="r amount">${money(p.valor)}</span></div>`).join('')}
+    </div>`;
+  } else {
+    tabela = `<div class="grid-table">
+      <div class="gt-head gt-entrada"><span>Data</span><span>Entrada</span><span class="r">Peças</span><span class="r">Valor</span></div>
+      ${entradas.map((e) => `<div class="gt-row gt-entrada" data-act="socio-entrada" data-id="${e.id}">
+        <span class="muted">${fmtDate(e.data)}</span>
+        <span class="ap-mov"><b>${e.observacao ? esc(e.observacao) : 'Entrada de produtos'}</b><small>${plural((e.itens || []).length, 'produto', 'produtos')}</small></span>
+        <span class="r">${pecasEntrada(e)}</span><span class="r amount v-aporte">${money(valorEntrada(e))}</span></div>`).join('')}
+    </div>`;
+  }
+  return head + abasSocio() + `
+    <div class="kpis kpis-socio">
+      <div class="kpi k-saldo"><div class="k-top"><span class="f-label">Saldo a devolver em produtos</span></div><div class="kpi-v">${money(saldo)}</div>
+        <div class="f-sub">${valor ? `${pct(devolvido, valor) || '0%'} já devolvido` : 'Nenhuma entrada registrada'}</div>
+        ${valor ? `<div class="k-bar"><i style="width:${Math.min(100, devolvido / valor * 100)}%"></i></div>` : ''}</div>
+      <div class="kpi k-aporte"><div class="k-top"><span class="f-label">Valor entregue</span></div><div class="kpi-v">${money(valor)}</div>
+        <div class="f-sub">${plural(pecas, 'peça', 'peças')} em ${plural(produtos.length, 'produto', 'produtos')}</div></div>
+      <div class="kpi k-devol"><div class="k-top"><span class="f-label">Já devolvido</span></div><div class="kpi-v">${money(devolvido)}</div>
+        <div class="f-sub">pelas vendas, no Fechamento</div></div>
+    </div>
+    <section class="card">
+      <div class="sec-head"><div>${entradas.length ? `<div class="chips">${chip('produtos', 'Produtos', produtos.length)}${chip('entradas', 'Entradas', entradas.length)}</div>` : '<h2>Produtos</h2>'}</div>
+        ${ver === 'produtos' && produtos.length ? '<input class="input" id="sp-filtro" type="search" placeholder="Buscar SKU ou produto" style="max-width:260px">' : ''}</div>
+      ${tabela}
+      ${entradas.length && ver === 'entradas' ? '<p class="muted small" style="margin:12px 0 0">Clique numa entrada para ver os itens ou desfazer uma importação errada.</p>' : ''}
+    </section>`;
+}
+
+async function formImportarProdutosSocio() {
+  const { lerPlanilha, mapearColunas, numeroPlanilha } = await import('./planilha.js');
+  const { porSku } = resumoProdutosSocio(await S.db.socioEntradas());
+  let itens = null;
+  const { d } = abrirDialogo(`Importar produtos do ${SOCIO}`, `
+    <p class="muted small" style="margin-top:0">Use o modelo (Baixar modelo): SKU, Produto, Quantidade e Custo unitário. O SKU deve ser o mesmo do UpSeller e dos anúncios, para o Fechamento reconhecer as vendas.</p>
+    <div class="row2">
+      <div class="field"><label for="si-data">Data da entrada</label><input class="input" id="si-data" name="data" type="date" value="${todayISO()}" required></div>
+      <div class="field"><label for="si-obs">Observação</label><input class="input" id="si-obs" name="observacao" placeholder="Opcional. Ex.: nota 1234"></div>
+    </div>
+    <div class="field"><label for="si-arq">Planilha</label><input class="input" id="si-arq" type="file" accept=".xlsx,.csv" required></div>
+    <div id="si-previa"></div>`,
+    '<button type="button" class="btn" data-fechar>Cancelar</button><button type="submit" class="btn primary" id="si-ok" disabled>Confirmar entrada</button>',
+    {
+      onSubmit: async (f) => {
+        if (!itens?.length) { toast('Escolha a planilha primeiro.'); return false; }
+        if (!f.data.value) { toast('Informe a data.'); return false; }
+        await S.db.salvarEntradaSocio({ data: f.data.value, observacao: f.observacao.value.trim() || null }, itens);
+        toast(`Entrada registrada: ${plural(sum(itens, (x) => x.quantidade), 'peça', 'peças')}.`);
+        S.socioProdVer = 'entradas';
+        render();
+      },
+    });
+  $('#si-arq', d).addEventListener('change', async (ev) => {
+    const prev = $('#si-previa', d);
+    itens = null; $('#si-ok', d).disabled = true; prev.innerHTML = '';
+    const file = ev.target.files[0];
+    if (!file) return;
+    let linhas;
+    try { linhas = await lerPlanilha(file); } catch (err) { prev.innerHTML = `<p class="err">${esc(err.message)}</p>`; return; }
+    const mapa = mapearColunas(linhas, { sku: ['sku'], nome: ['produto', 'titulo', 'nome'], qtd: ['quantidade', 'qtd', 'qtde'], custo: ['custo unitario', 'custo de compra', 'custo'] });
+    if (!mapa || mapa.idx.sku < 0 || mapa.idx.qtd < 0 || mapa.idx.custo < 0) {
+      prev.innerHTML = '<p class="err">Não encontrei as colunas SKU, Quantidade e Custo unitário. Use o modelo (Baixar modelo).</p>'; return;
+    }
+    const { idx } = mapa;
+    const lidos = [], erros = [];
+    linhas.slice(mapa.linha + 1).forEach((l, k) => {
+      const sku = String(l[idx.sku] || '').trim();
+      if (!sku) return;
+      const qtd = numeroPlanilha(l[idx.qtd]);
+      const custo = numeroPlanilha(l[idx.custo]);
+      const nome = String((idx.nome >= 0 ? l[idx.nome] : '') || porSku.get(sku)?.nome || sku).trim();
+      const linha = mapa.linha + k + 2;
+      if (!(qtd > 0) || !Number.isInteger(qtd)) erros.push(`Linha ${linha} (${esc(sku)}): quantidade inválida`);
+      else if (Number.isNaN(custo) || custo < 0) erros.push(`Linha ${linha} (${esc(sku)}): custo inválido`);
+      else {
+        // mesmo SKU repetido com o mesmo custo: junta numa linha só
+        const igual = lidos.find((x) => x.sku === sku && x.custo === r2(custo));
+        if (igual) igual.quantidade += qtd; else lidos.push({ sku, nome, quantidade: qtd, custo: r2(custo) });
+      }
+    });
+    if (erros.length) {
+      prev.innerHTML = `<div class="im-res err-box"><p><b>Corrija a planilha e escolha de novo:</b></p><ul>${erros.slice(0, 6).map((e) => `<li>${e}</li>`).join('')}${erros.length > 6 ? `<li>e mais ${erros.length - 6}</li>` : ''}</ul></div>`; return;
+    }
+    if (!lidos.length) { prev.innerHTML = '<p class="err">A planilha está vazia.</p>'; return; }
+    const skus = [...new Set(lidos.map((x) => x.sku))];
+    const novos = skus.filter((k) => !porSku.has(k)).length;
+    const custoMudou = skus.filter((k) => porSku.has(k) && lidos.some((x) => x.sku === k && x.custo !== porSku.get(k).custo)).length;
+    prev.innerHTML = `<div class="im-res">
+      <div class="im-tot"><div><span>Produtos</span><b>${skus.length}</b></div><div><span>Peças</span><b>${sum(lidos, (x) => x.quantidade)}</b></div><div><span>Valor da entrada</span><b>${money(sum(lidos, (x) => x.quantidade * x.custo))}</b></div></div>
+      <ul><li>${plural(novos, 'produto novo', 'produtos novos')}</li><li>${plural(skus.length - novos, 'já cadastrado (as peças somam)', 'já cadastrados (as peças somam)')}</li>
+        ${custoMudou ? `<li>${plural(custoMudou, 'com custo diferente', 'com custo diferente')} da última entrada (o novo custo vale só para estas peças)</li>` : ''}</ul>
+      <div class="im-itens">${lidos.map((x) => `<div><span>${esc(x.nome)}<small>${esc(x.sku)}</small></span><span>${x.quantidade} × ${money(x.custo)}</span></div>`).join('')}</div></div>`;
+    itens = lidos;
+    $('#si-ok', d).disabled = false;
+  });
+}
+
+async function verEntradaSocio(id) {
+  const e = (await S.db.socioEntradas()).find((x) => x.id === id);
+  if (!e) return;
+  const { d, fechar } = abrirDialogo(`Entrada de ${fmtDate(e.data)}`, `
+    ${e.observacao ? `<p style="margin-top:0"><b>${esc(e.observacao)}</b></p>` : ''}
+    <div class="im-res"><div class="im-tot"><div><span>Produtos</span><b>${(e.itens || []).length}</b></div><div><span>Peças</span><b>${pecasEntrada(e)}</b></div><div><span>Valor</span><b>${money(valorEntrada(e))}</b></div></div>
+    <div class="im-itens">${(e.itens || []).map((x) => `<div><span>${esc(x.nome)}<small>${esc(x.sku)}</small></span><span>${x.quantidade} × ${money(x.custo)}</span></div>`).join('')}</div></div>
+    ${e.criado_em ? `<p class="audit">Importada por ${esc(nomePerfil(e.criado_por))} em ${fmtDateTime(e.criado_em)}</p>` : ''}`,
+    '<button type="button" class="btn danger left" id="se-excluir">Desfazer entrada</button><button type="button" class="btn" data-fechar>Fechar</button>');
+  $('#se-excluir', d).addEventListener('click', async () => {
+    if (!(await confirmar(`Desfazer a entrada de ${fmtDate(e.data)} (${plural(pecasEntrada(e), 'peça', 'peças')}, ${money(valorEntrada(e))})? As quantidades saem do total.`, { ok: 'Desfazer', perigo: true }))) return;
+    try { await S.db.apagarEntradaSocio(e.id); fechar(); toast('Entrada desfeita.'); render(); } catch (err) { falha(err); }
+  });
+}
 
 async function formMovSocio(id, tipo) {
   const lista = await S.db.aportes();
@@ -992,6 +1157,10 @@ const ACOES = {
   async 'tema-btn'() { aplicaTema(temaAtual() === 'dark' ? 'light' : 'dark'); render(); },
   async sair() { await S.db.signOut(); },
   async recarregar() { render(); },
+  async 'socio-aba'(el) { S.socioAba = el.dataset.v; render(); },
+  async 'socio-prod-ver'(el) { S.socioProdVer = el.dataset.v; render(); },
+  async 'socio-importar'() { await formImportarProdutosSocio(); },
+  async 'socio-entrada'(el) { await verEntradaSocio(Number(el.dataset.id)); },
   async 'socio-filtro'(el) { S.socioFiltro = el.dataset.v; render(); },
   async 'socio-mov'(el) { await formMovSocio(el.dataset.id ? Number(el.dataset.id) : null, el.dataset.tipo || 'aporte'); },
 };

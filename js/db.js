@@ -117,6 +117,19 @@ async function createSupabaseDb() {
       return id ? check(await sb.from('aportes').update(rest).eq('id', id)) : check(await sb.from('aportes').insert(rest));
     },
     async apagarAporte(id) { check(await sb.from('aportes').delete().eq('id', id)); },
+    async socioEntradas() {
+      return check(await sb.from('socio_entradas').select('*, itens:socio_entrada_itens(*)').order('data', { ascending: false }).order('id', { ascending: false }));
+    },
+    async salvarEntradaSocio(entrada, itens) {
+      const e = check(await sb.from('socio_entradas').insert(entrada).select().single());
+      try {
+        for (let i = 0; i < itens.length; i += 500) {
+          check(await sb.from('socio_entrada_itens').insert(itens.slice(i, i + 500).map((x) => ({ ...x, entrada_id: e.id }))));
+        }
+      } catch (err) { await sb.from('socio_entradas').delete().eq('id', e.id); throw err; }
+      return e;
+    },
+    async apagarEntradaSocio(id) { check(await sb.from('socio_entradas').delete().eq('id', id)); },
 
     // ---- comprovantes ----
     async enviarComprovante(file) {
@@ -313,6 +326,16 @@ function createDemoDb() {
     async aportes() { semeiaAportes(); return clone(st.aportes).sort((a, b) => a.data.localeCompare(b.data) || a.id - b.id); },
     async salvarAporte(a) { semeiaAportes(); upsertById(st.aportes, a, { criado_por: USER.id, criado_em: new Date().toISOString() }); save(); },
     async apagarAporte(id) { semeiaAportes(); st.aportes = st.aportes.filter((a) => a.id !== id); save(); },
+    async socioEntradas() {
+      st.socio_entradas ||= [];
+      return clone(st.socio_entradas).sort((a, b) => b.data.localeCompare(a.data) || b.id - a.id);
+    },
+    async salvarEntradaSocio(entrada, itens) {
+      st.socio_entradas ||= [];
+      const e = { id: nextId(), ...entrada, criado_por: USER.id, criado_em: new Date().toISOString(), itens: itens.map((x) => ({ id: nextId(), ...x })) };
+      st.socio_entradas.push(e); save(); return clone(e);
+    },
+    async apagarEntradaSocio(id) { st.socio_entradas = (st.socio_entradas || []).filter((e) => e.id !== id); save(); },
 
     async enviarComprovante(file) {
       return new Promise((res) => {
