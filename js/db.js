@@ -110,6 +110,33 @@ async function createSupabaseDb() {
         { onConflict: 'canal_id,competencia' }));
     },
 
+    // ---- parceria (produtos do sócio, acertos, aportes) ----
+    async socioProdutos() { return check(await sb.from('socio_produtos').select('*').order('nome')); },
+    async importarSocioProdutos(lista, desativarAusentes) {
+      for (let i = 0; i < lista.length; i += 500) {
+        check(await sb.from('socio_produtos').upsert(lista.slice(i, i + 500).map((p) => ({ ...p, ativo: true })), { onConflict: 'sku' }));
+      }
+      if (desativarAusentes && lista.length) {
+        const skus = lista.map((p) => `"${p.sku.replace(/"/g, '')}"`).join(',');
+        check(await sb.from('socio_produtos').update({ ativo: false }).not('sku', 'in', `(${skus})`).eq('ativo', true));
+      }
+    },
+    async salvarSocioProduto(p) { const { id, ...rest } = p; check(await sb.from('socio_produtos').update(rest).eq('id', id)); },
+    async acertos(de, ate) {
+      return check(await sb.from('parceria_acertos').select('*').gte('competencia', de).lte('competencia', ate).order('competencia', { ascending: false }));
+    },
+    async salvarAcerto(a) {
+      const { id, ...rest } = a;
+      return check(await sb.from('parceria_acertos').upsert(rest, { onConflict: 'competencia' }).select().single());
+    },
+    async apagarAcerto(id) { check(await sb.from('parceria_acertos').delete().eq('id', id)); },
+    async aportes() { return check(await sb.from('aportes').select('*').order('data').order('id')); },
+    async salvarAporte(a) {
+      const { id, ...rest } = a;
+      return id ? check(await sb.from('aportes').update(rest).eq('id', id)) : check(await sb.from('aportes').insert(rest));
+    },
+    async apagarAporte(id) { check(await sb.from('aportes').delete().eq('id', id)); },
+
     // ---- comprovantes ----
     async enviarComprovante(file) {
       const ext = (file.name.split('.').pop() || 'arq').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -202,6 +229,32 @@ function createDemoDb() {
     return novo;
   };
   const byVenc = (a, b) => a.vencimento.localeCompare(b.vencimento) || a.id - b.id;
+  // dados de exemplo da parceria (criados na primeira vez que a tela é aberta)
+  function parc() {
+    if (st.socio_produtos) return;
+    const p = (sku, nome, custo) => ({ id: nextId(), sku, nome, custo, ativo: true });
+    st.socio_produtos = [
+      p('CAP-VRS-CAR-PB-CAM', 'Capa Carretilha Perfil Baixo Camuflada VRS Fishing', 12.5),
+      p('BOL-VRS-ISCA-G', 'Bolsa para Iscas Grande VRS Fishing', 48.9),
+      p('ALI-VRS-PLAST-20', 'Alicate de Contenção Plástico 20cm VRS Fishing', 22.4),
+      p('LUV-VRS-UV-M', 'Luva Proteção UV Tam. M VRS Fishing', 18.75),
+      p('BON-VRS-CAM', 'Boné Camuflado VRS Fishing', 15.3),
+    ];
+    const ant = addMonths(todayISO().slice(0, 7), -1);
+    st.acertos = [{ id: nextId(), competencia: `${ant}-01`, faturamento: 4380, custos_venda: 1120, custo_produtos: 1287.5,
+      itens: [{ sku: 'CAP-VRS-CAR-PB-CAM', nome: 'Capa Carretilha Perfil Baixo Camuflada VRS Fishing', qtd: 40, custo: 12.5 },
+        { sku: 'BOL-VRS-ISCA-G', nome: 'Bolsa para Iscas Grande VRS Fishing', qtd: 10, custo: 48.9 },
+        { sku: 'ALI-VRS-PLAST-20', nome: 'Alicate de Contenção Plástico 20cm VRS Fishing', qtd: 11.6, custo: 22.4 }].map((x) => ({ ...x, qtd: Math.round(x.qtd) })),
+      pct_usuario: 35, pct_socio: 35, pct_empresa: 30, status: 'aberto', pago_em: null, observacao: null }];
+    st.acertos[0].custo_produtos = st.acertos[0].itens.reduce((t, x) => t + x.qtd * x.custo, 0);
+    const d = (m, dia) => `${addMonths(todayISO().slice(0, 7), m)}-${dia}`;
+    st.aportes = [
+      { id: nextId(), data: d(-3, '05'), tipo: 'aporte', valor: 15000, finalidade: 'Compra do primeiro lote de importação' },
+      { id: nextId(), data: d(-2, '12'), tipo: 'aporte', valor: 5000, finalidade: 'Capital de giro para anúncios' },
+      { id: nextId(), data: d(-1, '10'), tipo: 'devolucao', valor: 2500, finalidade: 'Primeira devolução' },
+    ];
+    save();
+  }
 
   return {
     demo: true,
@@ -288,6 +341,37 @@ function createDemoDb() {
       else st.receitas.push({ id: nextId(), canal_id, competencia, valor, observacao });
       save();
     },
+
+    // ---- parceria ----
+    async socioProdutos() { parc(); return clone(st.socio_produtos).sort((a, b) => a.nome.localeCompare(b.nome)); },
+    async importarSocioProdutos(lista, desativarAusentes) {
+      parc();
+      const skus = new Set(lista.map((p) => p.sku));
+      for (const p of lista) {
+        const x = st.socio_produtos.find((y) => y.sku === p.sku);
+        if (x) Object.assign(x, p, { ativo: true, atualizado_em: new Date().toISOString() });
+        else st.socio_produtos.push({ id: nextId(), ativo: true, ...p });
+      }
+      if (desativarAusentes) st.socio_produtos.forEach((p) => { if (!skus.has(p.sku)) p.ativo = false; });
+      save();
+    },
+    async salvarSocioProduto(p) { parc(); upsertById(st.socio_produtos, p); save(); },
+    async acertos(de, ate) {
+      parc();
+      return clone(st.acertos.filter((a) => a.competencia >= de && a.competencia <= ate).sort((a, b) => b.competencia.localeCompare(a.competencia)));
+    },
+    async salvarAcerto(a) {
+      parc();
+      const i = st.acertos.findIndex((x) => x.competencia === a.competencia);
+      const { id, ...rest } = a;
+      if (i >= 0) Object.assign(st.acertos[i], rest, { atualizado_por: USER.id, atualizado_em: new Date().toISOString() });
+      else st.acertos.push({ id: nextId(), status: 'aberto', pago_em: null, itens: [], criado_por: USER.id, criado_em: new Date().toISOString(), ...rest });
+      save(); return clone(st.acertos.find((x) => x.competencia === a.competencia));
+    },
+    async apagarAcerto(id) { parc(); st.acertos = st.acertos.filter((a) => a.id !== id); save(); },
+    async aportes() { parc(); return clone(st.aportes).sort((a, b) => a.data.localeCompare(b.data) || a.id - b.id); },
+    async salvarAporte(a) { parc(); upsertById(st.aportes, a, { criado_por: USER.id, criado_em: new Date().toISOString() }); save(); },
+    async apagarAporte(id) { parc(); st.aportes = st.aportes.filter((a) => a.id !== id); save(); },
 
     async enviarComprovante(file) {
       return new Promise((res) => {

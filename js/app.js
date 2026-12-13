@@ -29,6 +29,8 @@ const I = {
   dre: nav('<path d="M12 3a9 9 0 1 0 9 9h-9z" class="fill"/><path d="M15 2.6A9 9 0 0 1 21.4 9H15z"/>'),
   busca: nav('<circle cx="10.5" cy="10.5" r="6.5" class="fill"/><path d="m15.5 15.5 5 5"/>'),
   ajustes: nav('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.6" class="fill"/><circle cx="9" cy="17" r="2.6" class="fill"/>'),
+  parceria: nav('<circle cx="8.5" cy="8" r="3.5" class="fill"/><circle cx="16.5" cy="9.5" r="2.8"/><path d="M2.5 20c.6-3.6 3-5.6 6-5.6s5.4 2 6 5.6z" class="fill"/><path d="M15.5 14.6c2.8-.3 5.2 1.4 6 5.4h-4.3"/>'),
+  upload: svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>'),
   check: svg('<path d="M20 6 9 17l-5-5"/>', 'stroke-width="3"'),
   prev: svg('<path d="m15 18-6-6 6-6"/>'),
   next: svg('<path d="m9 18 6-6-6-6"/>'),
@@ -45,6 +47,7 @@ const ROTAS = [
   { id: 'painel', nome: 'Painel', icon: I.painel },
   { id: 'lancamentos', nome: 'Lançamentos', icon: I.lanc },
   { id: 'dre', nome: 'DRE', icon: I.dre },
+  { id: 'parceria', nome: 'Parceria', icon: I.parceria },
   { id: 'busca', nome: 'Busca', icon: I.busca },
   { id: 'ajustes', nome: 'Ajustes', icon: I.ajustes },
 ];
@@ -289,9 +292,10 @@ const AFTER = {};
 VIEWS.painel = async () => {
   const ym = S.mes, ant = addMonths(ym, -1);
   await garantirRecorrentes(ym);
-  const [lanc, rec] = await Promise.all([
+  const [lanc, rec, acs] = await Promise.all([
     S.db.lancamentos(monthRange(ant).de, monthRange(ym).ate),
     S.db.receitas(`${ant}-01`, `${ym}-01`),
+    S.db.acertos(`${ym}-01`, `${ym}-01`).catch(() => []),
   ]);
   const doMes = lanc.filter((l) => l.vencimento.startsWith(ym));
   const doAnt = lanc.filter((l) => l.vencimento.startsWith(ant));
@@ -302,7 +306,8 @@ VIEWS.painel = async () => {
   const hoje = todayISO();
   const vencidos = abertos.filter((l) => l.vencimento < hoje);
   const receita = sum(rec.filter((r) => r.competencia.startsWith(ym)), (r) => r.valor);
-  const resultado = receita - total;
+  const repasse = sum(acs, (a) => calcAcerto(a).repasseDre);
+  const resultado = receita - total - repasse;
 
   let comp = `Sem gastos em ${monthName(ant).split(' ')[0]} para comparar`;
   if (totalAnt > 0) {
@@ -473,17 +478,18 @@ VIEWS.dre = async () => {
       <div class="seg"><button class="${modo === 'mensal' ? 'on' : ''}" data-act="dre-modo" data-v="mensal">Mensal</button>
         <button class="${modo === 'anual' ? 'on' : ''}" data-act="dre-modo" data-v="anual">Anual</button></div>
       ${modo === 'mensal' ? seletorMes(S.mes) : `<div class="month-switch"><button data-act="ano" data-d="-1" aria-label="Ano anterior">${I.prev}</button><span>${S.ano}</span><button data-act="ano" data-d="1" aria-label="Próximo ano">${I.next}</button></div>`}`);
-  const nota = '<p class="muted small">Despesas pela data de vencimento (pagas e a pagar). Receitas pelo mês informado em Lançamentos › Receitas.</p>';
+  const nota = '<p class="muted small">Despesas pela data de vencimento (pagas e a pagar). Receitas pelo mês informado em Lançamentos › Receitas. Repasses da parceria pelo acerto do mês (Parceria › Acertos).</p>';
 
   if (modo === 'mensal') {
     const ym = S.mes, ant = addMonths(ym, -1);
     await garantirRecorrentes(ym);
-    const [lanc, rec] = await Promise.all([
+    const [lanc, rec, acs] = await Promise.all([
       S.db.lancamentos(monthRange(ant).de, monthRange(ym).ate),
       S.db.receitas(`${ant}-01`, `${ym}-01`),
+      S.db.acertos(`${ant}-01`, `${ym}-01`).catch(() => []),
     ]);
     const cols = [ym, ant];
-    const dados = montaDre(lanc, rec, cols);
+    const dados = montaDre(lanc, rec, cols, acs);
     const r0 = dados.receita[ym];
     const linha = (cls, nome, vals, mostraPct = true) => `<tr class="${cls}"><td>${nome}</td>
       <td class="v">${money(vals[ym])}</td><td class="pct">${mostraPct ? pct(vals[ym], r0) : ''}</td><td class="v muted">${money(vals[ant])}</td></tr>`;
@@ -493,6 +499,7 @@ VIEWS.dre = async () => {
       ${dados.canais.map((c) => linha('sub', esc(c.nome), c.vals)).join('')}
       ${linha('group', '(−) Custos e despesas', dados.custo)}
       ${dados.cats.map((c) => linha('sub', `<span class="tag" style="color:inherit"><i class="dot" style="background:${esc(c.cor)}"></i>${esc(c.nome)}</span>`, c.vals)).join('')}
+      ${dados.parceria ? linha('group', '(−) Repasses da parceria', dados.parceria.total) + dados.parceria.linhas.map((x) => linha('sub', x.nome, x.vals)).join('') : ''}
       <tr class="total"><td>(=) Resultado</td><td class="v ${cor(dados.resultado[ym])}">${money(dados.resultado[ym])}</td>
         <td class="pct">${r0 ? 'margem ' + pct(dados.resultado[ym], r0) : ''}</td><td class="v ${cor(dados.resultado[ant])}">${money(dados.resultado[ant])}</td></tr>
       </tbody></table></div>${nota}`;
@@ -501,8 +508,8 @@ VIEWS.dre = async () => {
   const ano = S.ano;
   const meses = Array.from({ length: 12 }, (_, i) => `${ano}-${String(i + 1).padStart(2, '0')}`);
   await garantirRecorrentes(currentYM() < meses[11] ? currentYM() : meses[11]);
-  const [lanc, rec] = await Promise.all([S.db.lancamentos(`${ano}-01-01`, `${ano}-12-31`), S.db.receitas(`${ano}-01-01`, `${ano}-12-01`)]);
-  const dados = montaDre(lanc, rec, meses);
+  const [lanc, rec, acs] = await Promise.all([S.db.lancamentos(`${ano}-01-01`, `${ano}-12-31`), S.db.receitas(`${ano}-01-01`, `${ano}-12-01`), S.db.acertos(`${ano}-01-01`, `${ano}-12-01`).catch(() => [])]);
+  const dados = montaDre(lanc, rec, meses, acs);
   const tot = (vals) => sum(meses, (m) => vals[m]);
   const cel = (v) => `<td class="v">${v ? moneyField(v) : '<span class="muted">–</span>'}</td>`;
   const linha = (cls, nome, vals) => `<tr class="${cls}"><td>${nome}</td>${meses.map((m) => cel(vals[m])).join('')}<td class="v"><b>${moneyField(tot(vals))}</b></td></tr>`;
@@ -513,6 +520,7 @@ VIEWS.dre = async () => {
     ${dados.canais.map((c) => linha('sub', esc(c.nome), c.vals)).join('')}
     ${linha('group', '(−) Custos e despesas', dados.custo)}
     ${dados.cats.map((c) => linha('sub', esc(c.nome), c.vals)).join('')}
+    ${dados.parceria ? linha('group', '(−) Repasses da parceria', dados.parceria.total) + dados.parceria.linhas.map((x) => linha('sub', x.nome, x.vals)).join('') : ''}
     <tr class="total"><td>(=) Resultado</td>${meses.map((m) => {
       const v = dados.resultado[m];
       return `<td class="v ${cor(v)}">${v ? moneyField(v) : '<span class="muted">–</span>'}</td>`;
@@ -522,7 +530,7 @@ VIEWS.dre = async () => {
 };
 const cor = (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : '');
 
-function montaDre(lanc, rec, meses) {
+function montaDre(lanc, rec, meses, acertos = []) {
   const zero = () => Object.fromEntries(meses.map((m) => [m, 0]));
   const receita = zero(), custo = zero();
   const canais = new Map(), cats = new Map();
@@ -540,11 +548,26 @@ function montaDre(lanc, rec, meses) {
     if (!cats.has(l.categoria_id)) cats.set(l.categoria_id, zero());
     cats.get(l.categoria_id)[m] += Number(l.valor);
   }
-  const resultado = Object.fromEntries(meses.map((m) => [m, receita[m] - custo[m]]));
+  // acertos da parceria: custo dos produtos + parte dos dois sócios saem do resultado
+  let parceria = null;
+  const acs = acertos.filter((a) => a.competencia.slice(0, 7) in receita);
+  if (acs.length) {
+    const tot = zero(), cus = zero(), soc = zero(), usu = zero();
+    for (const a of acs) {
+      const m = a.competencia.slice(0, 7), c = calcAcerto(a);
+      tot[m] += c.repasseDre; cus[m] += c.custo; soc[m] += c.socio; usu[m] += c.usuario;
+    }
+    parceria = { total: tot, linhas: [
+      { nome: `Custo dos produtos do ${PARC.socio}`, vals: cus },
+      { nome: `Lucro do ${PARC.socio}`, vals: soc },
+      { nome: nomeUsuario() === 'Você' ? 'Seu lucro' : `Lucro de ${esc(nomeUsuario())}`, vals: usu },
+    ] };
+  }
+  const resultado = Object.fromEntries(meses.map((m) => [m, receita[m] - custo[m] - (parceria ? parceria.total[m] : 0)]));
   const ordemCanal = (id) => S.canais.findIndex((c) => c.id === id);
   const ordemCat = (id) => S.categorias.findIndex((c) => c.id === id);
   return {
-    receita, custo, resultado,
+    receita, custo, resultado, parceria,
     canais: [...canais.entries()].sort((a, b) => ordemCanal(a[0]) - ordemCanal(b[0]))
       .map(([id, vals]) => ({ nome: S.canais.find((c) => c.id === id)?.nome || '—', vals })),
     cats: [...cats.entries()].sort((a, b) => ordemCat(a[0]) - ordemCat(b[0]))
@@ -585,6 +608,344 @@ AFTER.busca = () => {
   f.addEventListener('submit', (e) => { e.preventDefault(); buscar(); });
   buscar();
 };
+
+// ---------- Parceria (produtos do sócio, acertos e aportes) ----------
+const PARC = { socio: 'Lucas', categoria: 'Lucas Vares' };
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
+const nomeUsuario = () => S.perfis.find((p) => !new RegExp(PARC.socio, 'i').test(p.nome || ''))?.nome || 'Você';
+
+// lucro = faturamento − custos de venda − custo dos produtos; divisão pelos percentuais do acerto
+function calcAcerto(a) {
+  const custo = r2(a.custo_produtos);
+  const lucro = r2(Number(a.faturamento) - Number(a.custos_venda) - custo);
+  const socio = r2(lucro * Number(a.pct_socio) / 100);
+  const usuario = r2(lucro * Number(a.pct_usuario) / 100);
+  const empresa = r2(lucro - socio - usuario);
+  return { custo, lucro, socio, usuario, empresa, repasseSocio: r2(custo + socio), repasseDre: r2(custo + socio + usuario) };
+}
+
+VIEWS.parceria = async () => {
+  const aba = S.parcAba || 'acertos';
+  const abas = `<div class="seg" role="tablist">
+      <button class="${aba === 'acertos' ? 'on' : ''}" data-act="parc-aba" data-v="acertos">Acertos</button>
+      <button class="${aba === 'produtos' ? 'on' : ''}" data-act="parc-aba" data-v="produtos">Produtos do ${PARC.socio}</button>
+      <button class="${aba === 'aportes' ? 'on' : ''}" data-act="parc-aba" data-v="aportes">Aportes</button></div>`;
+
+  if (aba === 'produtos') {
+    const prods = await S.db.socioProdutos();
+    const ativos = prods.filter((p) => p.ativo);
+    const head = cabecalho('Parceria', `Produtos do ${PARC.socio}: o custo de compra volta 100% para ele`,
+      `<button class="btn primary" data-act="parc-importar">${I.upload} Importar planilha do UpSeller</button>`);
+    return head + `<div class="toolbar">${abas}</div>
+      <section class="card">
+        <div class="sec-head"><div><h2>${ativos.length} ${ativos.length === 1 ? 'produto' : 'produtos'} do ${PARC.socio}</h2>
+          <p class="page-sub">Vêm da planilha de produtos do UpSeller, categoria "${esc(PARC.categoria)}". Mudou algum custo? Suba a planilha de novo.</p></div>
+          ${prods.length ? '<input class="input" id="pp-filtro" type="search" placeholder="Buscar SKU ou nome" style="max-width:260px">' : ''}</div>
+        ${prods.length ? `<div class="grid-table" id="pp-lista">
+          <div class="gt-head gt-prod"><span>SKU</span><span>Produto</span><span class="r">Custo de compra</span><span class="r">Situação</span></div>
+          ${prods.map((p) => `<div class="gt-row gt-prod ${p.ativo ? '' : 'off'}" data-act="parc-prod" data-id="${p.id}" data-busca="${esc(normalizaTexto(p.sku + ' ' + p.nome))}">
+            <span class="muted mono-sku">${esc(p.sku)}</span><span class="gt-main">${esc(p.nome)}</span>
+            <span class="r amount">${money(p.custo)}</span>
+            <span class="r">${p.ativo ? '<span class="badge ok">Ativo</span>' : '<span class="badge soon">Fora da planilha</span>'}</span></div>`).join('')}
+        </div>` : `<div class="empty">Nenhum produto ainda. Exporte a lista de produtos no UpSeller (Produtos › Exportar) e clique em "Importar planilha do UpSeller".</div>`}
+      </section>`;
+  }
+
+  if (aba === 'aportes') {
+    const lista = await S.db.aportes();
+    let saldo = 0;
+    const comSaldo = lista.map((a) => { saldo = r2(saldo + (a.tipo === 'aporte' ? 1 : -1) * a.valor); return { ...a, saldo }; });
+    const aportado = sum(lista.filter((a) => a.tipo === 'aporte'), (a) => a.valor);
+    const devolvido = sum(lista.filter((a) => a.tipo === 'devolucao'), (a) => a.valor);
+    const head = cabecalho('Parceria', `Dinheiro que o ${PARC.socio} colocou na empresa e o que já foi devolvido. Não entra no DRE.`,
+      `<button class="btn" data-act="parc-aporte" data-tipo="devolucao">Registrar devolução</button>
+       <button class="btn primary" data-act="parc-aporte" data-tipo="aporte">${I.plus} Registrar aporte</button>`);
+    return head + `<div class="toolbar">${abas}</div>
+      <div class="kpis">
+        <div class="kpi destaque"><div class="f-label">Saldo a devolver ao ${PARC.socio}</div><div class="kpi-v">${money(saldo)}</div>
+          <div class="f-sub">${aportado ? `${pct(devolvido, aportado) || '0%'} já devolvido` : 'Nenhum aporte registrado'}</div></div>
+        <div class="kpi"><div class="f-label">Total aportado</div><div class="kpi-v">${money(aportado)}</div><div class="f-sub">${plural(lista.filter((a) => a.tipo === 'aporte').length, 'entrada', 'entradas')}</div></div>
+        <div class="kpi"><div class="f-label">Total devolvido</div><div class="kpi-v">${money(devolvido)}</div><div class="f-sub">${plural(lista.filter((a) => a.tipo === 'devolucao').length, 'devolução', 'devoluções')}</div></div>
+      </div>
+      <section class="card">
+        <div class="sec-head"><div><h2>Extrato</h2><p class="page-sub">Do mais recente para o mais antigo. O saldo mostra quanto faltava devolver depois de cada movimento.</p></div></div>
+        ${lista.length ? `<div class="grid-table">
+          <div class="gt-head gt-aporte"><span>Data</span><span>Movimento</span><span class="r">Valor</span><span class="r">Saldo</span></div>
+          ${comSaldo.slice().reverse().map((a) => `<div class="gt-row gt-aporte" data-act="parc-aporte" data-id="${a.id}">
+            <span class="muted">${fmtDate(a.data)}</span>
+            <span class="ap-mov"><b>${a.tipo === 'aporte' ? 'Aporte' : 'Devolução'}</b>${a.finalidade ? `<small>${esc(a.finalidade)}</small>` : ''}</span>
+            <span class="r amount ${a.tipo === 'aporte' ? 'pos' : ''}">${a.tipo === 'aporte' ? '+' : '−'} ${money(a.valor)}</span>
+            <span class="r muted">${money(a.saldo)}</span></div>`).join('')}
+        </div>` : '<div class="empty">Nenhum movimento ainda. Use "Registrar aporte" quando o sócio colocar dinheiro na empresa.</div>'}
+      </section>`;
+  }
+
+  // acertos
+  const ano = S.ano;
+  const acertos = await S.db.acertos(`${ano}-01-01`, `${ano}-12-01`);
+  const calc = acertos.map((a) => ({ a, c: calcAcerto(a) }));
+  const aPagar = calc.filter((x) => x.a.status !== 'pago');
+  const nomeU = nomeUsuario();
+  const head = cabecalho('Parceria', `Acerto mensal dos produtos do ${PARC.socio}: custo volta para ele e o lucro é dividido`,
+    `<div class="month-switch"><button data-act="ano" data-d="-1" aria-label="Ano anterior">${I.prev}</button><span>${ano}</span><button data-act="ano" data-d="1" aria-label="Próximo ano">${I.next}</button></div>
+     <button class="btn primary" data-act="parc-acerto">${I.plus} Novo acerto</button>`);
+  return head + `<div class="toolbar">${abas}</div>
+    <div class="kpis">
+      <div class="kpi destaque"><div class="f-label">A pagar ao ${PARC.socio}</div><div class="kpi-v">${money(sum(aPagar, (x) => x.c.repasseSocio))}</div>
+        <div class="f-sub">${aPagar.length ? `${aPagar.length} ${aPagar.length === 1 ? 'acerto em aberto' : 'acertos em aberto'}` : 'Tudo acertado'}</div></div>
+      <div class="kpi"><div class="f-label">Lucro da parceria em ${ano}</div><div class="kpi-v ${cor(sum(calc, (x) => x.c.lucro))}">${money(sum(calc, (x) => x.c.lucro))}</div>
+        <div class="f-sub">vendido ${money(sum(acertos, (a) => a.faturamento))}</div></div>
+      <div class="kpi"><div class="f-label">Fica na empresa em ${ano}</div><div class="kpi-v">${money(sum(calc, (x) => x.c.empresa))}</div>
+        <div class="f-sub">${PARC.socio} ${money(sum(calc, (x) => x.c.socio))} · ${esc(nomeU)} ${money(sum(calc, (x) => x.c.usuario))}</div></div>
+    </div>
+    <section class="card">
+      ${calc.length ? `<div class="grid-table">
+        <div class="gt-head gt-acerto"><span>Mês</span><span class="r">Vendido</span><span class="r">Lucro</span><span class="r">${PARC.socio} recebe</span><span class="r">${esc(nomeU)}</span><span class="r">Empresa</span><span class="r">Situação</span></div>
+        ${calc.map(({ a, c }) => `<div class="gt-row gt-acerto" data-act="parc-acerto" data-id="${a.id}">
+          <span class="gt-main">${monthName(a.competencia.slice(0, 7))}</span>
+          <span class="r" data-l="Vendido">${money(a.faturamento)}</span>
+          <span class="r ${cor(c.lucro)}" data-l="Lucro">${money(c.lucro)}</span>
+          <span class="r amount" data-l="${PARC.socio} recebe">${money(c.repasseSocio)}</span>
+          <span class="r" data-l="${esc(nomeU)}">${money(c.usuario)}</span>
+          <span class="r" data-l="Empresa">${money(c.empresa)}</span>
+          <span class="r">${a.status === 'pago' ? `<span class="badge ok">Pago ${a.pago_em ? fmtDay(a.pago_em) : ''}</span>` : '<span class="badge soon">A pagar</span>'}</span></div>`).join('')}
+      </div>` : `<div class="empty">Nenhum acerto em ${ano}. No fim do mês, clique em "Novo acerto" e informe o que foi vendido dos produtos do ${PARC.socio}.</div>`}
+      <p class="muted small" style="margin:12px 0 0">${PARC.socio} recebe = custo dos produtos + a parte dele no lucro. No DRE, o acerto entra como "(−) Repasses da parceria" (custo + parte dos dois sócios), e o resultado fica só com a parte da empresa.</p>
+    </section>`;
+};
+AFTER.parceria = () => {
+  const f = $('#pp-filtro');
+  if (f) f.addEventListener('input', () => {
+    const t = normalizaTexto(f.value);
+    $$('#pp-lista .gt-row').forEach((r) => { r.hidden = t && !r.dataset.busca.includes(t); });
+  });
+};
+const normalizaTexto = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+async function formImportarProdutos() {
+  const { lerPlanilha, mapearColunas, numeroPlanilha, normaliza } = await import('./planilha.js');
+  const atuais = await S.db.socioProdutos();
+  let lista = null;
+  const catSalva = localStorage.getItem('sc-parc-cat') || PARC.categoria;
+  const { d } = abrirDialogo('Importar produtos do UpSeller', `
+    <p class="muted small" style="margin-top:0">No UpSeller: Produtos › Exportar (planilha .xlsx). O mpcontrol lê SKU, Título, Categorias e Custo de Compra.</p>
+    <div class="field"><label for="im-cat">Categoria dos produtos do ${PARC.socio}</label><input class="input" id="im-cat" name="categoria" value="${esc(catSalva)}"></div>
+    <div class="field"><label for="im-arq">Planilha</label><input class="input" id="im-arq" type="file" accept=".xlsx,.csv" required></div>
+    <div id="im-previa"></div>
+    <label class="toggle"><input type="checkbox" name="desativar" checked> Marcar como "fora da planilha" os produtos que não vierem nela</label>`,
+    '<button type="button" class="btn" data-fechar>Cancelar</button><button type="submit" class="btn primary" id="im-ok" disabled>Importar</button>',
+    {
+      onSubmit: async (form) => {
+        if (!lista?.length) { toast('Escolha a planilha primeiro.'); return false; }
+        localStorage.setItem('sc-parc-cat', form.categoria.value.trim());
+        await S.db.importarSocioProdutos(lista, form.desativar.checked);
+        toast(`${lista.length} produtos importados.`);
+        render();
+      },
+    });
+  let linhas = null;
+  const montar = () => {
+    const prev = $('#im-previa', d);
+    lista = null; $('#im-ok', d).disabled = true;
+    if (!linhas) { prev.innerHTML = ''; return; }
+    const mapa = mapearColunas(linhas, { sku: ['sku'], nome: ['titulo', 'nome do produto', 'nome'], custo: ['custo de compra', 'custo'], cat: ['categorias', 'categoria'] });
+    if (!mapa || mapa.idx.sku < 0 || mapa.idx.custo < 0) { prev.innerHTML = '<p class="err">Não encontrei as colunas SKU e Custo de Compra nesta planilha.</p>'; return; }
+    const cat = normaliza($('#im-cat', d).value);
+    const { idx } = mapa;
+    let outras = 0, semCusto = 0;
+    const vistos = new Map();
+    for (const l of linhas.slice(mapa.linha + 1)) {
+      const sku = (l[idx.sku] || '').trim();
+      if (!sku) continue;
+      if (idx.cat >= 0 && cat && !normaliza(l[idx.cat]).split(/[;,|]/).map((x) => x.trim()).includes(cat)) { outras++; continue; }
+      const custo = numeroPlanilha(l[idx.custo]);
+      if (Number.isNaN(custo)) semCusto++;
+      vistos.set(sku, { sku, nome: (idx.nome >= 0 ? l[idx.nome] : '') || sku, custo: Number.isNaN(custo) ? 0 : r2(custo) });
+    }
+    lista = [...vistos.values()];
+    const porSku = new Map(atuais.map((p) => [p.sku, p]));
+    const novos = lista.filter((p) => !porSku.has(p.sku));
+    const mudou = lista.filter((p) => porSku.has(p.sku) && Number(porSku.get(p.sku).custo) !== p.custo);
+    const saem = atuais.filter((p) => p.ativo && !vistos.has(p.sku));
+    if (!lista.length) { prev.innerHTML = `<p class="err">Nenhum produto da categoria "${esc($('#im-cat', d).value)}" nesta planilha.</p>`; return; }
+    prev.innerHTML = `<div class="im-res">
+      <p><b>${lista.length} produtos do ${PARC.socio}</b> encontrados${outras ? `, ${outras} de outras categorias ignorados` : ''}${idx.cat < 0 ? ' (a planilha não tem coluna Categorias: todos serão importados)' : ''}.</p>
+      <ul>
+        <li>${novos.length} ${novos.length === 1 ? 'novo' : 'novos'}</li>
+        <li>${mudou.length} com custo diferente${mudou.length ? `: ${mudou.slice(0, 4).map((p) => `${esc(p.sku)} ${money(porSku.get(p.sku).custo)} → ${money(p.custo)}`).join('; ')}${mudou.length > 4 ? '…' : ''}` : ''}</li>
+        ${saem.length ? `<li>${saem.length} cadastrados que não estão na planilha</li>` : ''}
+        ${semCusto ? `<li class="neg">${semCusto} sem custo de compra (entram com R$ 0,00)</li>` : ''}
+      </ul></div>`;
+    $('#im-ok', d).disabled = false;
+  };
+  $('#im-arq', d).addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    linhas = null;
+    if (file) {
+      try { linhas = await lerPlanilha(file); } catch (err) { $('#im-previa', d).innerHTML = `<p class="err">${esc(err.message)}</p>`; return; }
+    }
+    montar();
+  });
+  $('#im-cat', d).addEventListener('input', montar);
+}
+
+async function formProdutoSocio(id) {
+  const p = (await S.db.socioProdutos()).find((x) => x.id === id);
+  if (!p) return;
+  abrirDialogo('Produto do ' + PARC.socio, `
+    <p style="margin-top:0"><b>${esc(p.nome)}</b><br><span class="muted small">SKU ${esc(p.sku)}</span></p>
+    <div class="field"><label for="pp-custo">Custo de compra</label><div class="money-input"><span>R$</span><input class="input" id="pp-custo" name="custo" inputmode="decimal" value="${moneyField(p.custo)}"></div></div>
+    <label class="toggle"><input type="checkbox" name="ativo" ${p.ativo ? 'checked' : ''}> Ativo</label>
+    <p class="muted small">O custo também é atualizado quando você importa a planilha de novo. Acertos já feitos não mudam.</p>`,
+    '<button type="button" class="btn" data-fechar>Cancelar</button><button type="submit" class="btn primary">Salvar</button>',
+    {
+      onSubmit: async (f) => {
+        const custo = parseMoney(f.custo.value);
+        if (Number.isNaN(custo) || custo < 0) { toast('Informe um custo válido.'); return false; }
+        await S.db.salvarSocioProduto({ id, custo, ativo: f.ativo.checked });
+        toast('Produto salvo.'); render();
+      },
+    });
+}
+
+async function formAcerto(id) {
+  const prods = await S.db.socioProdutos();
+  const existentes = await S.db.acertos('2000-01-01', '2999-12-01');
+  let a = id ? existentes.find((x) => x.id === id) : null;
+  const novo = !a;
+  if (novo) {
+    let ym = addMonths(currentYM(), -1);
+    if (existentes.some((x) => x.competencia.startsWith(ym))) ym = currentYM();
+    a = { competencia: `${ym}-01`, faturamento: '', custos_venda: '', custo_produtos: 0, itens: [], pct_usuario: 35, pct_socio: 35, pct_empresa: 30, status: 'aberto', pago_em: null, observacao: '' };
+  }
+  let itens = (a.itens || []).map((x) => ({ ...x }));
+  const nomeU = nomeUsuario();
+  const mesesOpc = Array.from({ length: 14 }, (_, k) => addMonths(currentYM(), 1 - k));
+  const opcProd = prods.filter((p) => p.ativo).map((p) => `<option value="${esc(p.sku)}">${esc(p.nome)} · ${money(p.custo)}</option>`).join('');
+  const corpo = `
+    <div class="row2">
+      <div class="field"><label for="ac-mes">Mês</label>${novo ? `<select class="input" id="ac-mes" name="mes">${mesesOpc.map((m) => `<option value="${m}" ${a.competencia.startsWith(m) ? 'selected' : ''}>${monthName(m)}</option>`).join('')}</select>`
+        : `<input class="input" value="${monthName(a.competencia.slice(0, 7))}" disabled><input type="hidden" name="mes" value="${a.competencia.slice(0, 7)}">`}</div>
+      <div class="field"><label for="ac-fat">Vendido (faturamento)</label><div class="money-input"><span>R$</span><input class="input" id="ac-fat" name="faturamento" inputmode="decimal" placeholder="0,00" value="${moneyField(a.faturamento)}"></div></div>
+    </div>
+    <div class="field"><label for="ac-cv">Custos da venda</label><div class="money-input"><span>R$</span><input class="input" id="ac-cv" name="custos_venda" inputmode="decimal" placeholder="0,00" value="${moneyField(a.custos_venda)}"></div>
+      <span class="muted small">Taxas do canal, frete e impostos dessas vendas.</span></div>
+    <div class="field"><span class="label-text">Produtos vendidos (para calcular o custo)</span>
+      <div class="ac-itens" id="ac-itens"></div>
+      ${prods.length ? `<div class="ac-add"><select class="input" id="ac-prod"><option value="">Escolha um produto</option>${opcProd}</select>
+        <input class="input" id="ac-qtd" type="number" min="1" step="1" value="1" aria-label="Quantidade"><button type="button" class="btn" id="ac-add">${I.plus} Adicionar</button></div>`
+        : '<p class="muted small" style="margin:4px 0 0">Importe os produtos do sócio para calcular o custo pela quantidade vendida. Por enquanto, digite o custo total abaixo.</p>'}
+    </div>
+    <div class="field"><label for="ac-custo">Custo dos produtos (volta ao ${PARC.socio})</label><div class="money-input"><span>R$</span><input class="input" id="ac-custo" name="custo_produtos" inputmode="decimal" placeholder="0,00" value="${moneyField(a.custo_produtos)}"></div>
+      <span class="muted small" id="ac-custo-hint"></span></div>
+    <div class="field"><span class="label-text">Divisão do lucro (%)</span>
+      <div class="ac-pcts">
+        <label>${esc(nomeU)}<input class="input" name="pct_usuario" type="number" min="0" max="100" step="0.5" value="${Number(a.pct_usuario)}"></label>
+        <label>${PARC.socio}<input class="input" name="pct_socio" type="number" min="0" max="100" step="0.5" value="${Number(a.pct_socio)}"></label>
+        <label>Empresa<input class="input" name="pct_empresa" type="number" min="0" max="100" step="0.5" value="${Number(a.pct_empresa)}"></label>
+      </div></div>
+    <div class="ac-resumo" id="ac-resumo"></div>
+    <label class="toggle"><input type="checkbox" name="pago" id="ac-pago" ${a.status === 'pago' ? 'checked' : ''}> Repasse já pago ao ${PARC.socio}</label>
+    <div class="field" id="ac-pag-wrap" ${a.status === 'pago' ? '' : 'hidden'}><label for="ac-pag">Data do pagamento</label><input class="input" id="ac-pag" name="pago_em" type="date" value="${a.pago_em || todayISO()}"></div>
+    <div class="field"><label for="ac-obs">Observação</label><textarea class="input" id="ac-obs" name="observacao" placeholder="Opcional">${esc(a.observacao || '')}</textarea></div>`;
+  const rodape = `${novo ? '' : '<button type="button" class="btn danger left" id="ac-excluir">Excluir</button>'}
+    <button type="button" class="btn" data-fechar>Cancelar</button><button type="submit" class="btn primary">Salvar acerto</button>`;
+  const valores = (f) => ({
+    faturamento: parseMoney(f.faturamento.value) || 0, custos_venda: parseMoney(f.custos_venda.value) || 0,
+    custo_produtos: itens.length ? r2(sum(itens, (x) => x.qtd * x.custo)) : (parseMoney(f.custo_produtos.value) || 0),
+    pct_usuario: Number(f.pct_usuario.value) || 0, pct_socio: Number(f.pct_socio.value) || 0, pct_empresa: Number(f.pct_empresa.value) || 0,
+  });
+  const { d, fechar } = abrirDialogo(novo ? 'Novo acerto da parceria' : 'Acerto de ' + monthName(a.competencia.slice(0, 7)), corpo, rodape, {
+    onSubmit: async (f) => {
+      const v = valores(f);
+      const mes = f.mes.value;
+      if (r2(v.pct_usuario + v.pct_socio + v.pct_empresa) !== 100) { toast('Os percentuais precisam somar 100%.'); return false; }
+      if (!v.faturamento) { toast('Informe quanto foi vendido.'); return false; }
+      if (novo && existentes.some((x) => x.competencia.startsWith(mes))) { toast(`Já existe acerto de ${monthName(mes)}. Abra ele na lista para editar.`); return false; }
+      const pago = f.pago.checked;
+      await S.db.salvarAcerto({ id: a.id, competencia: `${mes}-01`, ...v, itens, status: pago ? 'pago' : 'aberto', pago_em: pago ? (f.pago_em.value || todayISO()) : null, observacao: f.observacao.value.trim() || null });
+      toast('Acerto salvo.'); render();
+    },
+  });
+  const form = $('form', d);
+  const atualizar = () => {
+    $('#ac-itens', d).innerHTML = itens.length ? itens.map((x, k) => `<div class="ac-item"><span class="gt-main">${esc(x.nome)}</span>
+        <span class="muted">${x.qtd} × ${money(x.custo)}</span><b>${money(x.qtd * x.custo)}</b>
+        <button type="button" class="btn ghost icon" data-rm="${k}" aria-label="Remover">${I.x}</button></div>`).join('') : '';
+    const ci = $('#ac-custo', d);
+    if (itens.length) { ci.value = moneyField(r2(sum(itens, (x) => x.qtd * x.custo))); ci.readOnly = true; $('#ac-custo-hint', d).textContent = `Soma de ${sum(itens, (x) => x.qtd)} unidades pelo custo de cada produto.`; }
+    else { ci.readOnly = false; $('#ac-custo-hint', d).textContent = 'Some o custo de compra das unidades vendidas, ou adicione os produtos acima.'; }
+    const v = valores(form);
+    const c = calcAcerto(v);
+    const soma = r2(v.pct_usuario + v.pct_socio + v.pct_empresa);
+    $('#ac-resumo', d).innerHTML = `
+      <div class="ac-lucro"><span>Lucro da parceria</span><b class="${cor(c.lucro)}">${money(c.lucro)}</b></div>
+      <dl>
+        <div><dt>${PARC.socio} recebe</dt><dd>${money(c.repasseSocio)}</dd><small>custo ${money(c.custo)} + ${v.pct_socio}% do lucro ${money(c.socio)}</small></div>
+        <div><dt>${esc(nomeU)}</dt><dd>${money(c.usuario)}</dd><small>${v.pct_usuario}% do lucro</small></div>
+        <div><dt>Empresa</dt><dd>${money(c.empresa)}</dd><small>${v.pct_empresa}% do lucro, fica no resultado</small></div>
+      </dl>
+      ${soma !== 100 ? `<p class="err" style="margin:8px 0 0">Os percentuais somam ${soma}%. Precisam somar 100%.</p>` : ''}
+      ${c.lucro < 0 ? '<p class="err" style="margin:8px 0 0">Prejuízo: a perda é dividida na mesma proporção.</p>' : ''}
+      <p class="muted small" style="margin:8px 0 0">No DRE de ${monthName(form.mes.value).split(' ')[0]}: (−) Repasses da parceria ${money(c.repasseDre)}.</p>`;
+  };
+  $('#ac-add', d)?.addEventListener('click', () => {
+    const sku = $('#ac-prod', d).value;
+    const qtd = Math.round(Number($('#ac-qtd', d).value));
+    if (!sku) return toast('Escolha um produto.');
+    if (!(qtd > 0)) return toast('Informe a quantidade.');
+    const p = prods.find((x) => x.sku === sku);
+    const ja = itens.find((x) => x.sku === sku);
+    if (ja) ja.qtd += qtd; else itens.push({ sku, nome: p.nome, qtd, custo: Number(p.custo) });
+    $('#ac-qtd', d).value = 1;
+    atualizar();
+  });
+  $('#ac-itens', d).addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rm]');
+    if (!b) return;
+    itens.splice(Number(b.dataset.rm), 1);
+    atualizar();
+  });
+  form.addEventListener('input', atualizar);
+  form.addEventListener('change', atualizar);
+  $('#ac-pago', d).addEventListener('change', (e) => { $('#ac-pag-wrap', d).hidden = !e.target.checked; });
+  $('#ac-excluir', d)?.addEventListener('click', async () => {
+    if (!(await confirmar(`Excluir o acerto de ${monthName(a.competencia.slice(0, 7))}? A linha de repasse some do DRE desse mês.`, { ok: 'Excluir', perigo: true }))) return;
+    try { await S.db.apagarAcerto(a.id); fechar(); toast('Acerto excluído.'); render(); } catch (e) { falha(e); }
+  });
+  atualizar();
+}
+
+async function formAporte(id, tipo) {
+  const lista = await S.db.aportes();
+  const a = id ? lista.find((x) => x.id === id) : { tipo, data: todayISO(), valor: '', finalidade: '' };
+  if (!a) return;
+  const novo = !id;
+  const { d, fechar } = abrirDialogo(novo ? (tipo === 'aporte' ? 'Registrar aporte' : 'Registrar devolução') : 'Editar movimento', `
+    <div class="field"><label for="ap-tipo">Tipo</label><select class="input" id="ap-tipo" name="tipo">
+      <option value="aporte" ${a.tipo === 'aporte' ? 'selected' : ''}>Aporte (${PARC.socio} colocou dinheiro)</option>
+      <option value="devolucao" ${a.tipo === 'devolucao' ? 'selected' : ''}>Devolução (empresa devolveu ao ${PARC.socio})</option></select></div>
+    <div class="row2">
+      <div class="field"><label for="ap-data">Data</label><input class="input" id="ap-data" name="data" type="date" value="${a.data}" required></div>
+      <div class="field"><label for="ap-valor">Valor</label><div class="money-input"><span>R$</span><input class="input" id="ap-valor" name="valor" inputmode="decimal" placeholder="0,00" value="${moneyField(a.valor)}" required></div></div>
+    </div>
+    <div class="field"><label for="ap-fin">Finalidade</label><input class="input" id="ap-fin" name="finalidade" value="${esc(a.finalidade || '')}" placeholder="Ex.: compra de estoque, capital de giro"></div>`,
+    `${novo ? '' : '<button type="button" class="btn danger left" id="ap-excluir">Excluir</button>'}<button type="button" class="btn" data-fechar>Cancelar</button><button type="submit" class="btn primary">Salvar</button>`,
+    {
+      onSubmit: async (f) => {
+        const valor = parseMoney(f.valor.value);
+        if (Number.isNaN(valor) || valor <= 0) { toast('Informe um valor válido.'); return false; }
+        if (!f.data.value) { toast('Informe a data.'); return false; }
+        await S.db.salvarAporte({ id: a.id, tipo: f.tipo.value, data: f.data.value, valor, finalidade: f.finalidade.value.trim() || null });
+        toast('Movimento salvo.'); render();
+      },
+    });
+  $('#ap-excluir', d)?.addEventListener('click', async () => {
+    if (!(await confirmar(`Excluir este movimento de ${money(a.valor)}?`, { ok: 'Excluir', perigo: true }))) return;
+    try { await S.db.apagarAporte(a.id); fechar(); toast('Movimento excluído.'); render(); } catch (e) { falha(e); }
+  });
+}
 
 // ---------- Ajustes ----------
 const SECOES_AJUSTES = [
@@ -901,6 +1262,11 @@ const ACOES = {
   async 'tema-btn'() { aplicaTema(temaAtual() === 'dark' ? 'light' : 'dark'); render(); },
   async sair() { await S.db.signOut(); },
   async recarregar() { render(); },
+  async 'parc-aba'(el) { S.parcAba = el.dataset.v; render(); },
+  async 'parc-importar'() { await formImportarProdutos(); },
+  async 'parc-prod'(el) { await formProdutoSocio(Number(el.dataset.id)); },
+  async 'parc-acerto'(el) { await formAcerto(el.dataset.id ? Number(el.dataset.id) : null); },
+  async 'parc-aporte'(el) { await formAporte(el.dataset.id ? Number(el.dataset.id) : null, el.dataset.tipo || 'aporte'); },
 };
 
 document.addEventListener('click', (e) => {
