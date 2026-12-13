@@ -615,11 +615,11 @@ VIEWS.socio = async () => {
      <button class="btn primary" data-act="socio-mov" data-tipo="aporte">${I.plus} Registrar aporte</button>`);
   return head + `
     <div class="kpis kpis-socio">
-      <div class="kpi k-saldo"><div class="k-top"><span class="k-ico">${I.balanca}</span><span class="f-label">Saldo a devolver ao ${SOCIO}</span></div><div class="kpi-v">${money(saldo)}</div>
+      <div class="kpi k-saldo"><div class="k-top"><span class="f-label">Saldo a devolver ao ${SOCIO}</span></div><div class="kpi-v">${money(saldo)}</div>
         <div class="f-sub">${aportado ? `${pct(devolvido, aportado) || '0%'} já devolvido` : 'Nenhum aporte registrado'}</div>
         ${aportado ? `<div class="k-bar"><i style="width:${Math.min(100, devolvido / aportado * 100)}%"></i></div>` : ''}</div>
-      <div class="kpi k-aporte"><div class="k-top"><span class="k-ico">${I.entrada}</span><span class="f-label">Total aportado</span></div><div class="kpi-v">${money(aportado)}</div><div class="f-sub">${plural(nAp, 'aporte', 'aportes')}</div></div>
-      <div class="kpi k-devol"><div class="k-top"><span class="k-ico">${I.saida}</span><span class="f-label">Total devolvido</span></div><div class="kpi-v">${money(devolvido)}</div><div class="f-sub">${plural(nDev, 'acerto', 'acertos')}</div></div>
+      <div class="kpi k-aporte"><div class="k-top"><span class="f-label">Total aportado</span></div><div class="kpi-v">${money(aportado)}</div><div class="f-sub">${plural(nAp, 'aporte', 'aportes')}</div></div>
+      <div class="kpi k-devol"><div class="k-top"><span class="f-label">Total devolvido</span></div><div class="kpi-v">${money(devolvido)}</div><div class="f-sub">${plural(nDev, 'acerto', 'acertos')}</div></div>
     </div>
     <section class="card">
       <div class="sec-head"><div><h2>Extrato</h2><p class="page-sub">Do mais recente para o mais antigo. O saldo mostra quanto faltava devolver depois de cada movimento.</p></div>

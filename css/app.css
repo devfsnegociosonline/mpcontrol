@@ -871,3 +871,4 @@ header .brand .logo-full { height: 24px; }
 :root[data-theme="dark"] .v-aporte { color: #8cc8ff; }
 :root[data-theme="dark"] .v-devol { color: #6ddcab; }
 @media (max-width: 760px) { .k-saldo { grid-column: 1 / -1; } }
+.kpis-socio .kpi-v { margin-top: 4px; }
