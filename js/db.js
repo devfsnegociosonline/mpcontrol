@@ -110,6 +110,14 @@ async function createSupabaseDb() {
         { onConflict: 'canal_id,competencia' }));
     },
 
+    // ---- aportes do sócio e acertos (devoluções) ----
+    async aportes() { return check(await sb.from('aportes').select('*').order('data').order('id')); },
+    async salvarAporte(a) {
+      const { id, ...rest } = a;
+      return id ? check(await sb.from('aportes').update(rest).eq('id', id)) : check(await sb.from('aportes').insert(rest));
+    },
+    async apagarAporte(id) { check(await sb.from('aportes').delete().eq('id', id)); },
+
     // ---- comprovantes ----
     async enviarComprovante(file) {
       const ext = (file.name.split('.').pop() || 'arq').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -202,6 +210,18 @@ function createDemoDb() {
     return novo;
   };
   const byVenc = (a, b) => a.vencimento.localeCompare(b.vencimento) || a.id - b.id;
+  // exemplos de aportes (criados na primeira vez que a tela é aberta)
+  function semeiaAportes() {
+    if (st.aportes) return;
+    const d = (m, dia) => `${addMonths(todayISO().slice(0, 7), m)}-${dia}`;
+    st.aportes = [
+      { id: nextId(), data: d(-3, '05'), tipo: 'aporte', valor: 15000, descricao: 'Dinheiro para o primeiro lote de importação' },
+      { id: nextId(), data: d(-2, '12'), tipo: 'aporte', valor: 3480, descricao: 'Cartão dele: embalagens e etiquetas' },
+      { id: nextId(), data: d(-1, '10'), tipo: 'devolucao', valor: 2500, descricao: 'Pix da empresa' },
+      { id: nextId(), data: d(0, '03'), tipo: 'aporte', valor: 5000, descricao: 'Capital de giro para anúncios' },
+    ];
+    save();
+  }
 
   return {
     demo: true,
@@ -288,6 +308,11 @@ function createDemoDb() {
       else st.receitas.push({ id: nextId(), canal_id, competencia, valor, observacao });
       save();
     },
+
+    // ---- aportes ----
+    async aportes() { semeiaAportes(); return clone(st.aportes).sort((a, b) => a.data.localeCompare(b.data) || a.id - b.id); },
+    async salvarAporte(a) { semeiaAportes(); upsertById(st.aportes, a, { criado_por: USER.id, criado_em: new Date().toISOString() }); save(); },
+    async apagarAporte(id) { semeiaAportes(); st.aportes = st.aportes.filter((a) => a.id !== id); save(); },
 
     async enviarComprovante(file) {
       return new Promise((res) => {

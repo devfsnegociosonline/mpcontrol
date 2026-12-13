@@ -29,6 +29,7 @@ const I = {
   dre: nav('<path d="M12 3a9 9 0 1 0 9 9h-9z" class="fill"/><path d="M15 2.6A9 9 0 0 1 21.4 9H15z"/>'),
   busca: nav('<circle cx="10.5" cy="10.5" r="6.5" class="fill"/><path d="m15.5 15.5 5 5"/>'),
   ajustes: nav('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.6" class="fill"/><circle cx="9" cy="17" r="2.6" class="fill"/>'),
+  socio: nav('<circle cx="8.5" cy="8" r="3.5" class="fill"/><circle cx="16.5" cy="9.5" r="2.8"/><path d="M2.5 20c.6-3.6 3-5.6 6-5.6s5.4 2 6 5.6z" class="fill"/><path d="M15.5 14.6c2.8-.3 5.2 1.4 6 5.4h-4.3"/>'),
   check: svg('<path d="M20 6 9 17l-5-5"/>', 'stroke-width="3"'),
   prev: svg('<path d="m15 18-6-6 6-6"/>'),
   next: svg('<path d="m9 18 6-6-6-6"/>'),
@@ -45,6 +46,7 @@ const ROTAS = [
   { id: 'painel', nome: 'Painel', icon: I.painel },
   { id: 'lancamentos', nome: 'Lançamentos', icon: I.lanc },
   { id: 'dre', nome: 'DRE', icon: I.dre },
+  { id: 'socio', nome: 'Sócio', icon: I.socio },
   { id: 'busca', nome: 'Busca', icon: I.busca },
   { id: 'ajustes', nome: 'Ajustes', icon: I.ajustes },
 ];
@@ -586,6 +588,91 @@ AFTER.busca = () => {
   buscar();
 };
 
+// ---------- Sócio: aportes e acertos ----------
+const SOCIO = 'Lucas';
+const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+function resumoAportes(lista) {
+  const aportado = r2(sum(lista.filter((a) => a.tipo === 'aporte'), (a) => a.valor));
+  const devolvido = r2(sum(lista.filter((a) => a.tipo === 'devolucao'), (a) => a.valor));
+  return { aportado, devolvido, saldo: r2(aportado - devolvido) };
+}
+
+VIEWS.socio = async () => {
+  const lista = await S.db.aportes();
+  const { aportado, devolvido, saldo } = resumoAportes(lista);
+  let corrente = 0;
+  const comSaldo = lista.map((a) => { corrente = r2(corrente + (a.tipo === 'aporte' ? 1 : -1) * a.valor); return { ...a, saldo: corrente }; });
+  const filtro = S.socioFiltro || 'todos';
+  const visiveis = comSaldo.filter((a) => filtro === 'todos' || a.tipo === filtro).reverse();
+  const nAp = lista.filter((a) => a.tipo === 'aporte').length, nDev = lista.length - nAp;
+  const chip = (v, t, n) => `<button class="chip ${filtro === v ? 'on' : ''}" data-act="socio-filtro" data-v="${v}">${t} <b>${n}</b></button>`;
+  const head = cabecalho(`Aportes do ${SOCIO}`, `O que o ${SOCIO} colocou na empresa e o que já foi devolvido a ele. Não entra no DRE.`,
+    `<button class="btn" data-act="socio-mov" data-tipo="devolucao">Registrar acerto</button>
+     <button class="btn primary" data-act="socio-mov" data-tipo="aporte">${I.plus} Registrar aporte</button>`);
+  return head + `
+    <div class="kpis">
+      <div class="kpi destaque"><div class="f-label">Saldo a devolver ao ${SOCIO}</div><div class="kpi-v">${money(saldo)}</div>
+        <div class="f-sub">${aportado ? `${pct(devolvido, aportado) || '0%'} já devolvido` : 'Nenhum aporte registrado'}</div></div>
+      <div class="kpi"><div class="f-label">Total aportado</div><div class="kpi-v">${money(aportado)}</div><div class="f-sub">${plural(nAp, 'aporte', 'aportes')}</div></div>
+      <div class="kpi"><div class="f-label">Total devolvido</div><div class="kpi-v">${money(devolvido)}</div><div class="f-sub">${plural(nDev, 'acerto', 'acertos')}</div></div>
+    </div>
+    <section class="card">
+      <div class="sec-head"><div><h2>Extrato</h2><p class="page-sub">Do mais recente para o mais antigo. O saldo mostra quanto faltava devolver depois de cada movimento.</p></div>
+        ${lista.length ? `<div class="chips">${chip('todos', 'Todos', lista.length)}${chip('aporte', 'Aportes', nAp)}${chip('devolucao', 'Acertos', nDev)}</div>` : ''}</div>
+      ${visiveis.length ? `<div class="grid-table">
+        <div class="gt-head gt-aporte"><span>Data</span><span>Movimento</span><span class="r">Valor</span><span class="r">Saldo</span></div>
+        ${visiveis.map((a) => `<div class="gt-row gt-aporte" data-act="socio-mov" data-id="${a.id}">
+          <span class="muted">${fmtDate(a.data)}</span>
+          <span class="ap-mov"><b>${a.tipo === 'aporte' ? 'Aporte' : 'Acerto (devolvido)'}</b>${a.descricao ? `<small>${esc(a.descricao)}</small>` : ''}</span>
+          <span class="r amount ${a.tipo === 'aporte' ? 'pos' : ''}">${a.tipo === 'aporte' ? '+' : '−'} ${money(a.valor)}</span>
+          <span class="r muted">${money(a.saldo)}</span></div>`).join('')}
+      </div>` : `<div class="empty">${lista.length ? 'Nada neste filtro.' : `Nenhum movimento ainda. Use "Registrar aporte" quando o ${SOCIO} colocar dinheiro ou pagar algo da empresa.`}</div>`}
+    </section>`;
+};
+
+async function formMovSocio(id, tipo) {
+  const lista = await S.db.aportes();
+  const a = id ? lista.find((x) => x.id === id) : { tipo, data: todayISO(), valor: '', descricao: '' };
+  if (!a) return;
+  const novo = !id;
+  const ehAporte = a.tipo === 'aporte';
+  // saldo sem contar este movimento (para editar sem confundir o aviso)
+  const { saldo } = resumoAportes(lista.filter((x) => x.id !== id));
+  const titulo = novo ? (ehAporte ? 'Registrar aporte' : 'Registrar acerto') : (ehAporte ? 'Editar aporte' : 'Editar acerto');
+  const { d, fechar } = abrirDialogo(titulo, `
+    ${ehAporte ? `<p class="muted small" style="margin-top:0">Dinheiro que o ${SOCIO} colocou ou algo da empresa que ele pagou (cartão, Pix etc.).</p>`
+      : `<p class="muted small" style="margin-top:0">Valor que a empresa devolveu ao ${SOCIO}. Saldo atual a devolver: <b>${money(saldo)}</b>.</p>`}
+    <div class="row2">
+      <div class="field"><label for="mv-data">Data</label><input class="input" id="mv-data" name="data" type="date" value="${a.data}" required></div>
+      <div class="field"><label for="mv-valor">Valor</label><div class="money-input"><span>R$</span><input class="input" id="mv-valor" name="valor" inputmode="decimal" placeholder="0,00" value="${moneyField(a.valor)}" required></div></div>
+    </div>
+    <div class="field"><label for="mv-desc">Descrição</label><input class="input" id="mv-desc" name="descricao" value="${esc(a.descricao || '')}" placeholder="${ehAporte ? 'Opcional. Ex.: cartão dele, embalagens' : 'Opcional. Ex.: Pix da empresa'}"></div>
+    <p class="err" id="mv-aviso" hidden></p>`,
+    `${novo ? '' : '<button type="button" class="btn danger left" id="mv-excluir">Excluir</button>'}<button type="button" class="btn" data-fechar>Cancelar</button><button type="submit" class="btn primary">Salvar</button>`,
+    {
+      onSubmit: async (f) => {
+        const valor = parseMoney(f.valor.value);
+        if (Number.isNaN(valor) || valor <= 0) { toast('Informe um valor válido.'); return false; }
+        if (!f.data.value) { toast('Informe a data.'); return false; }
+        if (!ehAporte && valor > saldo + 0.001 && !f.dataset.confirmado) {
+          f.dataset.confirmado = '1';
+          const av = $('#mv-aviso', d); av.hidden = false;
+          av.textContent = `Esse acerto é maior que o saldo a devolver (${money(saldo)}). Confira o valor e clique em Salvar de novo para confirmar.`;
+          return false;
+        }
+        await S.db.salvarAporte({ id: a.id, tipo: a.tipo, data: f.data.value, valor: r2(valor), descricao: f.descricao.value.trim() || null });
+        toast(ehAporte ? 'Aporte salvo.' : 'Acerto salvo.'); render();
+      },
+    });
+  $('#mv-valor', d).addEventListener('input', () => { delete $('form', d).dataset.confirmado; $('#mv-aviso', d).hidden = true; });
+  $('#mv-excluir', d)?.addEventListener('click', async () => {
+    if (!(await confirmar(`Excluir este ${ehAporte ? 'aporte' : 'acerto'} de ${money(a.valor)}?`, { ok: 'Excluir', perigo: true }))) return;
+    try { await S.db.apagarAporte(a.id); fechar(); toast('Excluído.'); render(); } catch (e) { falha(e); }
+  });
+  if (novo) setTimeout(() => $('#mv-valor', d).focus(), 50);
+}
+
 // ---------- Ajustes ----------
 const SECOES_AJUSTES = [
   { id: 'recorrentes', nome: 'Gastos recorrentes', desc: 'Assinaturas e contas fixas' },
@@ -901,6 +988,8 @@ const ACOES = {
   async 'tema-btn'() { aplicaTema(temaAtual() === 'dark' ? 'light' : 'dark'); render(); },
   async sair() { await S.db.signOut(); },
   async recarregar() { render(); },
+  async 'socio-filtro'(el) { S.socioFiltro = el.dataset.v; render(); },
+  async 'socio-mov'(el) { await formMovSocio(el.dataset.id ? Number(el.dataset.id) : null, el.dataset.tipo || 'aporte'); },
 };
 
 document.addEventListener('click', (e) => {
