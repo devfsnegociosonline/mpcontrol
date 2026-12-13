@@ -836,3 +836,38 @@ header .brand .logo-full { height: 24px; }
   .gt-aporte > :nth-child(2) { grid-row: 1; }
   .gt-aporte > :nth-child(4) { grid-row: 2; grid-column: 2; font-size: 12.5px; }
 }
+/* cartões coloridos dos aportes */
+.kpis-socio .kpi { border-color: transparent; box-shadow: none; }
+.k-top { display: flex; align-items: center; gap: 8px; }
+.k-ico { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex: none; }
+.k-ico svg { width: 16px; height: 16px; }
+.kpis-socio .kpi-v { margin-top: 8px; }
+.k-saldo { background: #fdf2f2; }
+.k-saldo .k-ico { background: #fbdcdc; color: #c2494d; }
+.k-saldo .kpi-v { color: #b8403f; }
+.k-bar { height: 6px; border-radius: 999px; background: #f6d6d6; margin-top: 10px; overflow: hidden; }
+.k-bar i { display: block; height: 100%; background: #2fb67f; border-radius: 999px; }
+.k-aporte { background: #eef6ff; }
+.k-aporte .k-ico { background: #d6e9ff; color: #1a73d9; }
+.k-aporte .kpi-v { color: #1667c4; }
+.k-devol { background: #eaf8f1; }
+.k-devol .k-ico { background: #cdeedd; color: #13915f; }
+.k-devol .kpi-v { color: #11865a; }
+:root[data-theme="dark"] .k-saldo { background: rgba(229, 72, 77, .12); }
+:root[data-theme="dark"] .k-saldo .k-ico { background: rgba(229, 72, 77, .22); color: #ff8a8d; }
+:root[data-theme="dark"] .k-saldo .kpi-v { color: #ff9a9c; }
+:root[data-theme="dark"] .k-bar { background: rgba(229, 72, 77, .22); }
+:root[data-theme="dark"] .k-aporte { background: rgba(74, 168, 255, .12); }
+:root[data-theme="dark"] .k-aporte .k-ico { background: rgba(74, 168, 255, .22); color: #7cc0ff; }
+:root[data-theme="dark"] .k-aporte .kpi-v { color: #8cc8ff; }
+:root[data-theme="dark"] .k-devol { background: rgba(47, 182, 127, .12); }
+:root[data-theme="dark"] .k-devol .k-ico { background: rgba(47, 182, 127, .22); color: #5fd6a4; }
+:root[data-theme="dark"] .k-devol .kpi-v { color: #6ddcab; }
+.btn.verde { background: #13915f; border-color: #13915f; color: #fff; border-radius: 10px; }
+.btn.verde:hover { background: #0f7d52; border-color: #0f7d52; }
+.btn.verde svg { width: 16px; height: 16px; }
+.v-aporte { color: #1667c4; }
+.v-devol { color: #11865a; }
+:root[data-theme="dark"] .v-aporte { color: #8cc8ff; }
+:root[data-theme="dark"] .v-devol { color: #6ddcab; }
+@media (max-width: 760px) { .k-saldo { grid-column: 1 / -1; } }

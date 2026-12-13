@@ -30,6 +30,9 @@ const I = {
   busca: nav('<circle cx="10.5" cy="10.5" r="6.5" class="fill"/><path d="m15.5 15.5 5 5"/>'),
   ajustes: nav('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.6" class="fill"/><circle cx="9" cy="17" r="2.6" class="fill"/>'),
   socio: nav('<circle cx="8.5" cy="8" r="3.5" class="fill"/><circle cx="16.5" cy="9.5" r="2.8"/><path d="M2.5 20c.6-3.6 3-5.6 6-5.6s5.4 2 6 5.6z" class="fill"/><path d="M15.5 14.6c2.8-.3 5.2 1.4 6 5.4h-4.3"/>'),
+  balanca: svg('<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3.5 3.5 0 0 0 6 0zM19 7l-3 7a3.5 3.5 0 0 0 6 0z"/>'),
+  entrada: svg('<path d="M12 4v12M6 10l6 6 6-6M5 20h14"/>'),
+  saida: svg('<path d="M12 20V8M6 14l6-6 6 6M5 4h14"/>'),
   check: svg('<path d="M20 6 9 17l-5-5"/>', 'stroke-width="3"'),
   prev: svg('<path d="m15 18-6-6 6-6"/>'),
   next: svg('<path d="m9 18 6-6-6-6"/>'),
@@ -608,14 +611,15 @@ VIEWS.socio = async () => {
   const nAp = lista.filter((a) => a.tipo === 'aporte').length, nDev = lista.length - nAp;
   const chip = (v, t, n) => `<button class="chip ${filtro === v ? 'on' : ''}" data-act="socio-filtro" data-v="${v}">${t} <b>${n}</b></button>`;
   const head = cabecalho(`Aportes do ${SOCIO}`, `O que o ${SOCIO} colocou na empresa e o que já foi devolvido a ele. Não entra no DRE.`,
-    `<button class="btn" data-act="socio-mov" data-tipo="devolucao">Registrar acerto</button>
+    `<button class="btn verde" data-act="socio-mov" data-tipo="devolucao">${I.saida} Registrar acerto</button>
      <button class="btn primary" data-act="socio-mov" data-tipo="aporte">${I.plus} Registrar aporte</button>`);
   return head + `
-    <div class="kpis">
-      <div class="kpi destaque"><div class="f-label">Saldo a devolver ao ${SOCIO}</div><div class="kpi-v">${money(saldo)}</div>
-        <div class="f-sub">${aportado ? `${pct(devolvido, aportado) || '0%'} já devolvido` : 'Nenhum aporte registrado'}</div></div>
-      <div class="kpi"><div class="f-label">Total aportado</div><div class="kpi-v">${money(aportado)}</div><div class="f-sub">${plural(nAp, 'aporte', 'aportes')}</div></div>
-      <div class="kpi"><div class="f-label">Total devolvido</div><div class="kpi-v">${money(devolvido)}</div><div class="f-sub">${plural(nDev, 'acerto', 'acertos')}</div></div>
+    <div class="kpis kpis-socio">
+      <div class="kpi k-saldo"><div class="k-top"><span class="k-ico">${I.balanca}</span><span class="f-label">Saldo a devolver ao ${SOCIO}</span></div><div class="kpi-v">${money(saldo)}</div>
+        <div class="f-sub">${aportado ? `${pct(devolvido, aportado) || '0%'} já devolvido` : 'Nenhum aporte registrado'}</div>
+        ${aportado ? `<div class="k-bar"><i style="width:${Math.min(100, devolvido / aportado * 100)}%"></i></div>` : ''}</div>
+      <div class="kpi k-aporte"><div class="k-top"><span class="k-ico">${I.entrada}</span><span class="f-label">Total aportado</span></div><div class="kpi-v">${money(aportado)}</div><div class="f-sub">${plural(nAp, 'aporte', 'aportes')}</div></div>
+      <div class="kpi k-devol"><div class="k-top"><span class="k-ico">${I.saida}</span><span class="f-label">Total devolvido</span></div><div class="kpi-v">${money(devolvido)}</div><div class="f-sub">${plural(nDev, 'acerto', 'acertos')}</div></div>
     </div>
     <section class="card">
       <div class="sec-head"><div><h2>Extrato</h2><p class="page-sub">Do mais recente para o mais antigo. O saldo mostra quanto faltava devolver depois de cada movimento.</p></div>
@@ -625,7 +629,7 @@ VIEWS.socio = async () => {
         ${visiveis.map((a) => `<div class="gt-row gt-aporte" data-act="socio-mov" data-id="${a.id}">
           <span class="muted">${fmtDate(a.data)}</span>
           <span class="ap-mov"><b>${a.tipo === 'aporte' ? 'Aporte' : 'Acerto (devolvido)'}</b>${a.descricao ? `<small>${esc(a.descricao)}</small>` : ''}</span>
-          <span class="r amount ${a.tipo === 'aporte' ? 'pos' : ''}">${a.tipo === 'aporte' ? '+' : '−'} ${money(a.valor)}</span>
+          <span class="r amount ${a.tipo === 'aporte' ? 'v-aporte' : 'v-devol'}">${a.tipo === 'aporte' ? '+' : '−'} ${money(a.valor)}</span>
           <span class="r muted">${money(a.saldo)}</span></div>`).join('')}
       </div>` : `<div class="empty">${lista.length ? 'Nada neste filtro.' : `Nenhum movimento ainda. Use "Registrar aporte" quando o ${SOCIO} colocar dinheiro ou pagar algo da empresa.`}</div>`}
     </section>`;
