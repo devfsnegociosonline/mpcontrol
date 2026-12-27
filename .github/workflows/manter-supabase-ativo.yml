@@ -1,10 +1,12 @@
-# Faz uma consulta leve ao Supabase a cada 3 dias para o projeto gratuito
-# não ser pausado por inatividade (o plano free pausa após 7 dias sem uso).
+# Faz uma consulta real ao banco todo dia para o projeto gratuito do
+# Supabase não ser pausado por inatividade (o plano free pausa após 7 dias).
+# Chama a função ping() (supabase/manter-ativo.sql), que lê o banco e
+# devolve só "1". Se não responder 200, a rotina falha e o GitHub avisa por e-mail.
 name: Manter Supabase ativo
 
 on:
   schedule:
-    - cron: '0 12 */3 * *'
+    - cron: '0 12 * * *'
   workflow_dispatch:
 
 jobs:
@@ -16,6 +18,6 @@ jobs:
         run: |
           URL=$(grep -oP "SUPABASE_URL = '\K[^']+" js/config.js)
           KEY=$(grep -oP "SUPABASE_ANON_KEY = '\K[^']+" js/config.js)
-          code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/rest/v1/canais?select=id&limit=1" -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
-          echo "Resposta: $code"
-          test "$code" -lt 500
+          code=$(curl -s -o resposta.txt -w '%{http_code}' -X POST "$URL/rest/v1/rpc/ping" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{}' || echo 000)
+          echo "Resposta: $code $(cat resposta.txt 2>/dev/null)"
+          test "$code" = "200"

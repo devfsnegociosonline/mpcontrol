@@ -406,3 +406,15 @@ end $$;
 grant select, insert, update, delete on public.socio_entradas, public.socio_entrada_itens to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
 revoke all on public.socio_entradas, public.socio_entrada_itens from anon;
+
+-- =============================================================
+-- mpcontrol: função usada pela rotina que mantém o Supabase ativo.
+-- Faz uma leitura real no banco (conta como uso) e devolve só "1",
+-- sem expor nenhum dado. Pode rodar mais de uma vez sem problema.
+-- =============================================================
+create or replace function public.ping()
+returns int language sql security definer set search_path = public as $$
+  select coalesce((select 1 from public.canais limit 1), 1);
+$$;
+revoke all on function public.ping() from public;
+grant execute on function public.ping() to anon, authenticated;
